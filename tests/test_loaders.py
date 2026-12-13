@@ -45,7 +45,6 @@ def test_load_logs_all_bad_rows_keeps_columns():
 def test_load_indicators_empty_and_wrong_header_raise():
     with pytest.raises(ValueError, match="no valid indicators"):
         load_indicators(DATA_DIR / "indicators_empty.csv")
-
     with pytest.raises(ValueError, match="indicator"):
         load_indicators(DATA_DIR / "indicators_wrong_header.csv")
 
@@ -54,7 +53,6 @@ def test_load_indicators_defanged_and_duplicates():
     indicators, errors = load_indicators(DATA_DIR / "indicators_defanged.csv")
     assert list(indicators["clean_indicator"]) == ["bad.test"]
     assert errors.empty
-
     dup_csv = io.StringIO("indicator,description\nbad.test,First\nBAD.test.,Duplicate\n")
     indicators, errors = load_indicators(dup_csv)
     assert len(indicators) == 1
@@ -67,8 +65,35 @@ def test_load_allowlist():
     allowed, errors = load_allowlist(DATA_DIR / "allowlist.csv")
     assert allowed == {"repeat.example", "bad.test"}
     assert errors.empty
-
     bad_allow = io.StringIO("domain\ngood.example\nbad..domain\n")
     allowed, errors = load_allowlist(bad_allow)
     assert allowed == {"good.example"}
     assert list(errors["row_no"]) == [3]
+
+
+HEADER = "timestamp,client_ip,queried_domain,query_type,response_code\n"
+GOOD = "2026-12-01 10:00:00,192.0.2.10,bad.test,A,NOERROR\n"
+
+
+def test_row_with_extra_values_is_rejected():
+    broken = "2026-12-01 10:00:00,192.0.2.10,bad,.test,A,NOERROR\n"
+    logs, errors = load_logs(io.StringIO(HEADER + broken + GOOD))
+    assert list(logs["row_no"]) == [3]
+    assert list(errors["row_no"]) == [2]
+
+
+def test_year_outside_range_is_rejected():
+    logs, errors = load_logs(io.StringIO(HEADER + GOOD.replace("2026", "9999") + GOOD))
+    assert len(logs) == 1
+    assert list(errors["row_no"]) == [2]
+
+
+@pytest.mark.parametrize("data", [
+    b"timestamp," + HEADER.encode() + GOOD.encode(),
+    (HEADER + GOOD).replace("bad", "b\x00ad").encode(),
+    (HEADER + '2026-12-01 10:00:00,192.0.2.10,"bad.test,A,NOERROR\n').encode(),
+    (HEADER + GOOD).encode("utf-16"),
+])
+def test_broken_files_give_a_clear_error(data):
+    with pytest.raises(ValueError):
+        load_logs(io.BytesIO(data))
