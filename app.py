@@ -15,6 +15,7 @@ FINDINGS_TABLE_COLUMNS = [
     "indicator", "count", "row_numbers", "response_code", "status",
 ]
 METHODS = ["exact", "suffix", "frequency", "many_subdomains"]
+MAX_COLOURED_ROWS = 2000
 
 COUNT_HELP = {
     "Valid rows": "Log rows that passed every check.",
@@ -50,7 +51,9 @@ TOUR_STEPS = [
 
 
 def style_findings(table):
-    """Colour the priority and status cells."""
+    """Colour the priority and status cells. Very large tables stay plain."""
+    if len(table) > MAX_COLOURED_ROWS:
+        return table
     def colour(value):
         return f"background-color: {COLOURS[value]}; color: white" if value in COLOURS else ""
     return table.style.map(colour, subset=["priority", "status"])
@@ -60,10 +63,11 @@ def log(action, target="", details=""):
     users.log_action(st.session_state["user"], action, target, details)
 
 
-def log_once(slot, value, action, details):
+def log_once(slot, value, action, details, key=None):
     """Streamlit reruns the page often, so only log when the value changes."""
-    if st.session_state.get(slot) != value:
-        st.session_state[slot] = value
+    key = key or value
+    if st.session_state.get(slot) != key:
+        st.session_state[slot] = key
         log(action, value, details)
 
 
@@ -98,6 +102,8 @@ def login_page():
         else:
             if user:
                 sign_in(user)
+            users.log_action({"username": username.strip().lower()[:30], "role": "unknown"},
+                             "LOGIN_FAILED")
             st.error("Wrong username or password.")
 
 
@@ -177,13 +183,15 @@ def find_everything(logs, indicators, allowlist, settings):
 
 
 def show_counts(logs, errors, findings, removed):
-    counts = {"Valid rows": len(logs), "Rejected rows": len(errors)}
-    for label, method in zip(["Exact", "Suffix", "Frequency", "Many subdomains"], METHODS):
-        counts[label] = int((findings["method"] == method).sum())
-    counts["Removed by allowlist"] = len(removed)
+    file_counts = {"Valid rows": len(logs), "Rejected rows": len(errors),
+                   "Removed by allowlist": len(removed)}
+    rule_counts = {label: int((findings["method"] == method).sum()) for label, method
+                   in zip(["Exact", "Suffix", "Frequency", "Many subdomains"], METHODS)}
 
-    for column, (label, number) in zip(st.columns(len(counts)), counts.items()):
-        column.metric(label, number, help=COUNT_HELP[label])
+    # Two rows of cards, so the names are never cut off.
+    for counts in (file_counts, rule_counts):
+        for column, (label, number) in zip(st.columns(4), counts.items()):
+            column.metric(label, number, help=COUNT_HELP[label])
 
     if not errors.empty:
         with st.expander(f"Rejected rows ({len(errors)})", expanded=True):
@@ -260,8 +268,8 @@ def show_charts(logs, indicators, use_suffix):
 
     st.subheader("Queries per Minute")
     domain = st.selectbox("Domain", top["domain"])
-    per_minute = logs[logs["clean_domain"] == domain].set_index("timestamp").resample("1min").size()
-    st.bar_chart(per_minute)
+    times = logs.loc[logs["clean_domain"] == domain, "timestamp"]
+    st.bar_chart(times.dt.strftime("%Y-%m-%d %H:%M").value_counts().sort_index())
 
     st.subheader("All Valid Log Rows")
     names = dict.fromkeys(indicators["clean_indicator"], "")
@@ -288,13 +296,17 @@ def dashboard(settings):
         st.error(str(error))
         return
 
+    # Text from a file goes in a table, so it can never turn into a link or an image.
     for kind, errors in (("indicator", indicator_errors), ("allowlist", allowlist_errors)):
-        for _, row in errors.iterrows():
-            st.warning(f"Skipped {kind} row {row['row_no']}: {row['reason']}")
+        if not errors.empty:
+            st.warning(f"Skipped {len(errors)} {kind} row(s):")
+            st.dataframe(errors, hide_index=True)
 
     for name in ("log_file", "indicator_file", "allowlist_file"):
         if settings[name]:
-            log_once(name, settings[name].name, "FILE_UPLOAD", name.replace("_", " "))
+            file = settings[name]
+            log_once(name, file.name, "FILE_UPLOAD", name.replace("_", " "),
+                     key=getattr(file, "file_id", None))
 
     if logs.empty:
         st.error("No valid rows found in the DNS log.")
@@ -337,7 +349,8 @@ def activity_tab():
     word = right.text_input("Keyword search")
     shown = users.filter_activity(table, names, actions, word)
     st.dataframe(shown, hide_index=True)
-    st.download_button("Download activity log (CSV)", to_csv(shown), "activity_log.csv")
+    st.download_button("Download activity log (CSV)", to_csv(shown), "activity_log.csv",
+                       on_click=log, args=("EXPORT_ACTIVITY", "activity_log.csv"))
 
     st.subheader("Add an account")
     with st.form("add_account", clear_on_submit=True):

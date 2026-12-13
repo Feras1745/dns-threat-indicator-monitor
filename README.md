@@ -7,10 +7,12 @@ A finding is a warning to check. It is not proof of compromise.
 
 ## Team
 
-- Feras Rajaee Askar (leader)
-- Adam Tadros
-- Ali Wael Azzam
-- Abdelrahman Ahab
+| Member | Part |
+|---|---|
+| Feras Rajaee Askar (leader) | Planning, `frequency.py`, `subdomains.py` |
+| Adam Tadros | `loaders.py`, `matching.py`, `reviews.py`, `users.py`, `app.py` |
+| Ali Wael Azzam | `export.py`, report |
+| Abdelrahman Ahab | `cleaning.py`, sample files, manual tests |
 
 ## Install and run
 
@@ -36,6 +38,7 @@ There are no default passwords.
 1. On the first run, create the manager account and choose a password of 8 characters or more.
 2. The manager adds other accounts in the **Activity log** tab.
 3. A Tier 1 Analyst sees their own activity. A SOC Manager sees everyone's and can export it.
+4. Failed sign-ins are recorded in the activity log.
 
 Passwords are stored as salted PBKDF2 hashes in `reviews.db`, which is not uploaded to GitHub.
 
@@ -55,7 +58,7 @@ All files are CSV, saved as UTF-8.
 
 | File | Column | Meaning |
 |---|---|---|
-| DNS log | `timestamp` | Time as `YYYY-MM-DD HH:MM:SS` |
+| DNS log | `timestamp` | Time as `YYYY-MM-DD HH:MM:SS`, years 1970 to 2100 |
 | DNS log | `client_ip` | Address of the computer that asked |
 | DNS log | `queried_domain` | Domain that was asked for |
 | DNS log | `query_type` | Record type, for example `A` |
