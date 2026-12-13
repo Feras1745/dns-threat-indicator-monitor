@@ -8,10 +8,10 @@ from dns_monitor.cleaning import clean_domain
 @pytest.mark.parametrize(
     "raw, expected",
     [
-        (" A.Bad.Test. ", "a.bad.test"),   # trim, lowercase, one trailing dot
+        (" A.Bad.Test. ", "a.bad.test"),  # trim, lowercase, one trailing dot
         ("_sip.example", "_sip.example"),  # underscore is allowed
-        ("Bad[.]Test", "bad.test"),        # defanged with [.]
-        ("bad(.)test", "bad.test"),        # defanged with (.)
+        ("Bad[.]Test", "bad.test"),  # defanged with [.]
+        ("bad(.)test", "bad.test"),  # defanged with (.)
     ],
 )
 def test_valid_domains_are_cleaned(raw, expected):
@@ -21,12 +21,12 @@ def test_valid_domains_are_cleaned(raw, expected):
 @pytest.mark.parametrize(
     "raw",
     [
-        "",               # empty text
-        "   ",            # only spaces
-        "bad.test..",     # only one trailing dot is removed, leaving an empty label
-        "-bad.test",      # label starts with a hyphen
-        "bad-.test",      # label ends with a hyphen
-        "bad test",       # space inside is not allowed
+        "",  # empty text
+        "   ",  # only spaces
+        "bad.test..",  # only one trailing dot is removed, leaving an empty label
+        "-bad.test",  # label starts with a hyphen
+        "bad-.test",  # label ends with a hyphen
+        "bad test",  # space inside is not allowed
         "a" * 64 + ".test",  # label longer than 63 characters
     ],
 )
@@ -53,3 +53,7 @@ def test_none_and_non_text_return_none():
 def test_other_characters_are_rejected():
     assert clean_domain("bad!.test") is None
     assert clean_domain("bád.test") is None
+
+
+def test_hidden_line_break_is_rejected():
+    assert clean_domain("bad\n.test") is None
