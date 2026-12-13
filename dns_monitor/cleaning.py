@@ -27,7 +27,7 @@ def clean_domain(text):
        starts or ends with "-", or has characters other than a-z, 0-9, -, _.
     6. Otherwise return the cleaned text.
     """
-    if text is None or not isinstance(text, str):
+    if not isinstance(text, str):
         return None
 
     # 1. Trim and lowercase
@@ -50,7 +50,7 @@ def clean_domain(text):
             return None
         if label.startswith("-") or label.endswith("-"):
             return None
-        if not _LABEL_PATTERN.match(label):
+        if not _LABEL_PATTERN.fullmatch(label):
             return None
 
     # 6. Valid
