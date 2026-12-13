@@ -2,7 +2,7 @@
 
 ## What I built
 
-- `dns_monitor/loaders.py`: reads the three CSV files and lists broken rows with their line numbers.
+- `dns_monitor/loaders.py`: reads the three CSV files and lists broken rows with their line numbers, including rows with too many values.
 - `dns_monitor/matching.py`: exact and subdomain matching, the allowlist and the priority.
 - `dns_monitor/reviews.py`: saves the status and note for each finding in SQLite.
 - `dns_monitor/users.py`: sign-in accounts and the activity log.
