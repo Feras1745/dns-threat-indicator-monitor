@@ -1,0 +1,23 @@
+timestamp,client_ip,queried_domain,query_type,response_code
+2026-12-01 10:00:00,192.0.2.10,university.example,A,NOERROR
+2026-12-01 10:00:05,192.0.2.10,bad.test,A,NXDOMAIN
+2026-12-01 10:00:10,192.0.2.11,A.Bad.Test.,A,NXDOMAIN
+2026-12-01 10:00:15,192.0.2.11,notbad.test,A,NOERROR
+2026-12-01 10:00:20,192.0.2.11,bad.test.example,A,NOERROR
+2026-12-01 10:01:00,192.0.2.20,repeat.example,A,NOERROR
+2026-12-01 10:01:10,192.0.2.20,repeat.example,A,NOERROR
+2026-12-01 10:01:20,192.0.2.20,repeat.example,A,NOERROR
+2026-12-01 10:01:30,192.0.2.20,repeat.example,A,NOERROR
+2026-12-01 10:01:40,192.0.2.20,repeat.example,A,NOERROR
+2026-12-01 10:02:00,192.0.2.21,quiet.example,A,NOERROR
+2026-12-01 10:02:10,192.0.2.21,quiet.example,A,NOERROR
+2026-12-01 10:02:20,192.0.2.21,quiet.example,A,NOERROR
+2026-12-01 10:02:30,192.0.2.21,quiet.example,A,NOERROR
+2026-12-01 10:03:00,192.0.2.22,slow.example,A,NOERROR
+2026-12-01 10:03:20,192.0.2.22,slow.example,A,NOERROR
+2026-12-01 10:03:40,192.0.2.22,slow.example,A,NOERROR
+2026-12-01 10:04:00,192.0.2.22,slow.example,A,NOERROR
+2026-12-01 10:04:20,192.0.2.22,slow.example,A,NOERROR
+yesterday,192.0.2.30,news.example,A,NOERROR
+2026-12-01 10:05:00,999.1.1.1,news.example,A,NOERROR
+2026-12-01 10:05:10,192.0.2.30,,A,NOERROR

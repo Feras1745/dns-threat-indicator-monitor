@@ -1,0 +1,2 @@
+timestamp,queried_domain,query_type,response_code
+2026-12-01 10:00:00,university.example,A,NOERROR
