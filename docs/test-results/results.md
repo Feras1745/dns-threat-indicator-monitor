@@ -2,7 +2,7 @@
 
 Owner: Abdelrahman Ahab
 Date: 14 December 2026
-App version (commit): 5b46230
+App version (commit): eb9f164
 
 Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.csv`, no allowlist, subdomain switch on, 5 queries, 1 minute.
 
@@ -14,8 +14,8 @@ Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.cs
 | 4 | Looked at the frequency finding | Only one, lines 7 to 11 | One finding, lines 7 to 11 | Pass | test-4.png |
 | 5 | Set the time window to 2 minutes, then back to 1 | A second frequency finding, lines 16 to 20 | Lines 16 to 20 appeared, then went away | Pass | test-5.png |
 | 6 | Chose the line 4 finding under Review a finding | Supporting row shows A.Bad.Test. and a.bad.test | Both values shown | Pass | test-6.png |
-| 7 | Uploaded indicators_empty.csv, then indicators_wrong_header.csv | A clear message each time, no results | "No valid indicators", then "Missing required column: indicator" | Pass | test-7.png |
-| 8 | Uploaded log_missing_column.csv, log_empty.csv, then the sample | Two clear messages, then lines 21 to 23 rejected | "Missing client_ip", "no data rows", then lines 21 to 23 rejected | Pass | test-8.png |
+| 7 | Uploaded indicators_empty.csv, then indicators_wrong_header.csv | A clear message each time, no results | "The indicator file contains no valid indicators.", then "Missing required column(s): indicator." | Pass | test-7.png |
+| 8 | Uploaded log_missing_column.csv, log_empty.csv, then the sample | Two clear messages, then lines 21 to 23 rejected | "Missing required column(s): client_ip.", "The DNS log file contains no data rows.", then lines 21 to 23 rejected | Pass | test-8.png |
 | 9 | Filtered Client 192.0.2.11, removed it, filtered NXDOMAIN, downloaded the CSV | 1 finding, then 2; the file has those 2 | 1, then 2; the CSV had bad.test and a.bad.test | Pass | test-9.png |
 | 10 | Marked line 3 Confirmed suspicious, wrote a note, saved, restarted the app | Status and note are still there | Both were still there | Pass | test-10.png |
 | 11 | Uploaded allowlist.csv | Frequency finding disappears, exact and suffix stay | 1 removed by allowlist, 2 findings left | Pass | test-11.png |
@@ -39,7 +39,7 @@ Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.cs
 
 ## Automated tests and offline check
 
-- `python -m pytest`: 77 passed (full output in `pytest-output.txt`).
+- `python -m pytest`: 83 passed (full output in `pytest-output.txt`).
 - The automated tests and tests 1 to 11 and 13 to 17 ran with network access disabled.
 
 ## Failures sent to code owners
