@@ -1,37 +1,52 @@
 # Manual test results
 
-Tester: Abdelrahman Ahab  
-Date: _fill in_  
-App version (commit): _fill in_
+Owner: Abdelrahman Ahab
+Date: 14 December 2026
+App version (commit): 5b46230
 
 Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.csv`, no allowlist, subdomain switch on, 5 queries, 1 minute.
 
 | No. | What I did | What should happen | What happened | Pass / Fail | Screenshot |
 |---|---|---|---|---|---|
-| 1 | Turn the subdomain switch off | Line 3 is an exact match; no suffix finding | _to fill_ | _to fill_ | test-1.png |
-| 2 | Turn the switch on | Lines 5 and 6 are not matched | _to fill_ | _to fill_ | test-2.png |
-| 3 | Turn it off, then on | The line 4 finding goes away, then comes back | _to fill_ | _to fill_ | test-3.png |
-| 4 | Look at the frequency finding | Only one, lines 7 to 11 | _to fill_ | _to fill_ | test-4.png |
-| 5 | Set the time window to 2 minutes, then back to 1 | A second frequency finding, lines 16 to 20 | _to fill_ | _to fill_ | test-5.png |
-| 6 | Under Review a finding, choose the line 4 finding | Supporting row shows A.Bad.Test. and a.bad.test | _to fill_ | _to fill_ | test-6.png |
-| 7 | Upload indicators_empty.csv, then indicators_wrong_header.csv as indicator list | A clear message each time, no results | _to fill_ | _to fill_ | test-7.png |
-| 8 | Upload log_missing_column.csv, then log_empty.csv, then the sample | Two clear messages; then lines 21 to 23 rejected | _to fill_ | _to fill_ | test-8.png |
-| 9 | Filter Client 192.0.2.11; remove it; filter Response code NXDOMAIN; download CSV | 1 finding, then 2; the file has those 2 | _to fill_ | _to fill_ | test-9.png |
-| 10 | Mark the line 3 finding Confirmed suspicious, write a note, save. Stop the app, start it, upload again | Status and note are still there | _to fill_ | _to fill_ | test-10.png |
-| 11 | Upload allowlist.csv | Frequency finding disappears; exact and suffix stay | _to fill_ | _to fill_ | test-11.png |
-| 12 | On another computer, follow the README, then turn the internet off and run | Everything works | _to fill_ | _to fill_ | test-12.png |
-| 13 | Look at the charts | repeat.example 5, slow.example 5, quiet.example 4, five others 1 | _to fill_ | _to fill_ | test-13.png |
-| 14 | Upload dns_log_subdomains.csv as the log | One finding: many_subdomains, tunnel.example, count 5 | _to fill_ | _to fill_ | test-14.png |
-| 15 | With the sample again, check the order of findings | High, then Medium, then Low | _to fill_ | _to fill_ | test-15.png |
-| 16 | Press Download summary and open the file | 3 findings; domains look like bad[.]test | _to fill_ | _to fill_ | test-16.png |
-| 17 | Upload indicators_defanged.csv as indicator list | Line 3 is still an exact match | _to fill_ | _to fill_ | test-17.png |
+| 1 | Turned the subdomain switch off | Line 3 is an exact match, no suffix finding | Exact 1 (line 3), suffix 0 | Pass | test-1.png |
+| 2 | Turned the switch on | Lines 5 and 6 are not matched | Only lines 3 and 4 matched | Pass | test-2.png |
+| 3 | Turned it off, then on | The line 4 finding goes away, then comes back | It went away and came back | Pass | test-3.png |
+| 4 | Looked at the frequency finding | Only one, lines 7 to 11 | One finding, lines 7 to 11 | Pass | test-4.png |
+| 5 | Set the time window to 2 minutes, then back to 1 | A second frequency finding, lines 16 to 20 | Lines 16 to 20 appeared, then went away | Pass | test-5.png |
+| 6 | Chose the line 4 finding under Review a finding | Supporting row shows A.Bad.Test. and a.bad.test | Both values shown | Pass | test-6.png |
+| 7 | Uploaded indicators_empty.csv, then indicators_wrong_header.csv | A clear message each time, no results | "No valid indicators", then "Missing required column: indicator" | Pass | test-7.png |
+| 8 | Uploaded log_missing_column.csv, log_empty.csv, then the sample | Two clear messages, then lines 21 to 23 rejected | "Missing client_ip", "no data rows", then lines 21 to 23 rejected | Pass | test-8.png |
+| 9 | Filtered Client 192.0.2.11, removed it, filtered NXDOMAIN, downloaded the CSV | 1 finding, then 2; the file has those 2 | 1, then 2; the CSV had bad.test and a.bad.test | Pass | test-9.png |
+| 10 | Marked line 3 Confirmed suspicious, wrote a note, saved, restarted the app | Status and note are still there | Both were still there | Pass | test-10.png |
+| 11 | Uploaded allowlist.csv | Frequency finding disappears, exact and suffix stay | 1 removed by allowlist, 2 findings left | Pass | test-11.png |
+| 12 | Follow the README on another computer with the internet off | Everything works | Not run yet | Not run | - |
+| 13 | Looked at the charts | repeat.example 5, slow.example 5, quiet.example 4, five others 1 | The chart showed these counts | Pass | test-13.png |
+| 14 | Uploaded dns_log_subdomains.csv as the log | One finding: many_subdomains, tunnel.example, count 5 | Exactly that finding | Pass | test-14.png |
+| 15 | Checked the order of findings | High, then Medium, then Low | High, Medium, Low | Pass | test-15.png |
+| 16 | Downloaded the summary and opened it | 3 findings, domains like bad[.]test | 3 findings, all domains defanged | Pass | test-16.png |
+| 17 | Uploaded indicators_defanged.csv | Line 3 is still an exact match | Line 3 matched exactly | Pass | test-17.png |
+
+## Project brief: minimum tests
+
+| Required by the brief | Covered by | Result |
+|---|---|---|
+| An exact indicator is found | Tests 1 and 2 | Pass |
+| A similar domain is not matched | Test 2 (notbad.test, line 5) | Pass |
+| Subdomain match only at a dot boundary | Tests 2 and 3 (bad.test.example is not matched) | Pass |
+| Repeated queries trigger the rule | Tests 4 and 5 | Pass |
+| Letter case is normalised | Test 6 (A.Bad.Test.) | Pass |
+| Empty or broken indicator file gives a clear error | Test 7 | Pass |
+
+## Automated tests and offline check
+
+- `python -m pytest`: 77 passed (full output in `pytest-output.txt`).
+- The automated tests and tests 1 to 11 and 13 to 17 ran with network access disabled.
 
 ## Failures sent to code owners
 
-| Test | Owner | Error sent | Fixed? | Re-test result |
-|---|---|---|---|---|
+No test failed.
 
 ## Backup video
 
-- File: _fill in_
-- Plays on another computer: _yes / no_
+- File: `backup-demo.mp4`
+- Plays on another computer: not checked yet
