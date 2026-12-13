@@ -1,175 +1,151 @@
-"""CSV loaders and row-level validators for DNS logs, indicators, and allowlists."""
-from datetime import datetime
+"""Read and check the three CSV files: DNS log, indicator list and allowlist."""
+import csv
+import io
 import ipaddress
+from datetime import datetime
 
 import pandas as pd
 
 from dns_monitor.cleaning import clean_domain
 
-LOG_REQUIRED_COLUMNS = [
-    "timestamp",
-    "client_ip",
-    "queried_domain",
-    "query_type",
-    "response_code",
-]
-LOG_COLUMNS = [
-    "row_no",
-    "timestamp",
-    "client_ip",
-    "queried_domain",
-    "clean_domain",
-    "query_type",
-    "response_code",
-]
+LOG_REQUIRED_COLUMNS = ["timestamp", "client_ip", "queried_domain", "query_type", "response_code"]
+LOG_COLUMNS = ["row_no", "timestamp", "client_ip", "queried_domain", "clean_domain",
+               "query_type", "response_code"]
 INDICATOR_COLUMNS = ["indicator", "clean_indicator", "description"]
 ERROR_COLUMNS = ["row_no", "reason"]
+FIRST_YEAR, LAST_YEAR = 1970, 2100
 
 
-def _read_csv_table(file, required_columns):
-    """Read a UTF-8 CSV file as strings and verify required headers exist."""
-    if hasattr(file, "seek"):
+def _read_text(file):
+    """Return the text of an uploaded file or a file path."""
+    if hasattr(file, "read"):
         file.seek(0)
-
+        data = file.read()
+    else:
+        with open(file, "rb") as handle:
+            data = handle.read()
+    if isinstance(data, str):
+        return data
     try:
-        table = pd.read_csv(
-            file,
-            dtype=str,
-            keep_default_na=False,
-            skip_blank_lines=False,
-            index_col=False,
-            encoding="utf-8-sig",
-        )
-    except pd.errors.EmptyDataError as exc:
-        raise ValueError("The CSV file is empty.") from exc
+        return data.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise ValueError("The CSV file must be UTF-8 encoded.") from exc
-    except pd.errors.ParserError as exc:
-        raise ValueError("The CSV file is malformed and could not be parsed.") from exc
 
-    table.columns = [str(col).strip().lower() for col in table.columns]
-    missing = [col for col in required_columns if col not in table.columns]
+
+def _read_rows(file, required_columns):
+    """Return (rows, errors). Each row is (row_no, {column: value})."""
+    text = _read_text(file)
+    if "\x00" in text:
+        raise ValueError("This is not a plain text CSV file.")
+    try:
+        lines = list(csv.reader(io.StringIO(text, newline=""), strict=True))
+    except csv.Error as exc:
+        raise ValueError("The CSV file is malformed and could not be read.") from exc
+    if not lines:
+        raise ValueError("The CSV file is empty.")
+
+    header = [name.strip().lower() for name in lines[0]]
+    missing = [name for name in required_columns if name not in header]
     if missing:
         raise ValueError(f"Missing required column(s): {', '.join(missing)}.")
+    if any(header.count(name) > 1 for name in required_columns):
+        raise ValueError("A required column name appears twice.")
 
-    return table.fillna("")
+    rows, errors = [], []
+    for row_no, cells in enumerate(lines[1:], start=2):
+        # Extra text after the last column means the row is broken, so do not guess.
+        if any(cell.strip() for cell in cells[len(header):]):
+            errors.append({"row_no": row_no, "reason": "Too many values in this row"})
+            continue
+        cells = cells + [""] * (len(header) - len(cells))
+        rows.append((row_no, {name: cell.strip() for name, cell in zip(header, cells)}))
+    return rows, errors
+
+
+def _errors_table(errors):
+    table = pd.DataFrame(errors, columns=ERROR_COLUMNS)
+    return table.sort_values("row_no").reset_index(drop=True)
+
+
+def _log_problem(row, domain):
+    """Return why a log row is not valid, or None if it is fine."""
+    try:
+        time = datetime.strptime(row["timestamp"], "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return f"Invalid timestamp: '{row['timestamp']}'"
+    if not FIRST_YEAR <= time.year <= LAST_YEAR:
+        return f"Invalid timestamp: '{row['timestamp']}'"
+    try:
+        ipaddress.ip_address(row["client_ip"])
+    except ValueError:
+        return f"Invalid client IP: '{row['client_ip']}'"
+    if domain is None:
+        return f"Invalid queried domain: '{row['queried_domain']}'"
+    if not row["query_type"]:
+        return "Missing query_type"
+    if not row["response_code"]:
+        return "Missing response_code"
+    return None
 
 
 def load_logs(file):
-    """Load and validate DNS query log rows, returning (logs_df, errors_df)."""
-    table = _read_csv_table(file, LOG_REQUIRED_COLUMNS)
-    if table.empty:
+    """Return (logs, errors) for a DNS log."""
+    rows, errors = _read_rows(file, LOG_REQUIRED_COLUMNS)
+    if not rows and not errors:
         raise ValueError("The DNS log file contains no data rows.")
 
-    valid_rows = []
-    errors = []
-
-    for index, row in table.iterrows():
-        row_no = int(index) + 2
-        raw_timestamp = str(row["timestamp"]).strip()
-        raw_ip = str(row["client_ip"]).strip()
-        raw_domain = str(row["queried_domain"]).strip()
-        query_type = str(row["query_type"]).strip().upper()
-        response_code = str(row["response_code"]).strip().upper()
-
-        try:
-            datetime.strptime(raw_timestamp, "%Y-%m-%d %H:%M:%S")
-        except ValueError:
-            errors.append({"row_no": row_no, "reason": f"Invalid timestamp: '{raw_timestamp}'"})
+    valid = []
+    for row_no, row in rows:
+        domain = clean_domain(row["queried_domain"])
+        problem = _log_problem(row, domain)
+        if problem:
+            errors.append({"row_no": row_no, "reason": problem})
             continue
+        valid.append({
+            "row_no": row_no,
+            "timestamp": row["timestamp"],
+            "client_ip": row["client_ip"],
+            "queried_domain": row["queried_domain"],
+            "clean_domain": domain,
+            "query_type": row["query_type"].upper(),
+            "response_code": row["response_code"].upper(),
+        })
 
-        try:
-            ipaddress.ip_address(raw_ip)
-        except ValueError:
-            errors.append({"row_no": row_no, "reason": f"Invalid client IP: '{raw_ip}'"})
-            continue
-
-        cleaned_domain = clean_domain(raw_domain)
-        if cleaned_domain is None:
-            errors.append({"row_no": row_no, "reason": f"Invalid queried domain: '{raw_domain}'"})
-            continue
-
-        if not query_type:
-            errors.append({"row_no": row_no, "reason": "Missing query_type"})
-            continue
-
-        if not response_code:
-            errors.append({"row_no": row_no, "reason": "Missing response_code"})
-            continue
-
-        valid_rows.append(
-            {
-                "row_no": row_no,
-                "timestamp": raw_timestamp,
-                "client_ip": raw_ip,
-                "queried_domain": raw_domain,
-                "clean_domain": cleaned_domain,
-                "query_type": query_type,
-                "response_code": response_code,
-            }
-        )
-
-    logs = pd.DataFrame(valid_rows, columns=LOG_COLUMNS)
+    logs = pd.DataFrame(valid, columns=LOG_COLUMNS)
     logs["timestamp"] = pd.to_datetime(logs["timestamp"], format="%Y-%m-%d %H:%M:%S")
-    errors_df = pd.DataFrame(errors, columns=ERROR_COLUMNS)
-    return logs, errors_df
+    return logs, _errors_table(errors)
 
 
 def load_indicators(file):
-    """Load and clean threat indicators, returning (indicators_df, errors_df)."""
-    table = _read_csv_table(file, ["indicator"])
-    has_description = "description" in table.columns
-
-    valid_rows = []
-    errors = []
-    seen = set()
-
-    for index, row in table.iterrows():
-        row_no = int(index) + 2
-        raw_indicator = str(row["indicator"]).strip()
-        description = str(row["description"]).strip() if has_description else ""
-
-        cleaned = clean_domain(raw_indicator)
+    """Return (indicators, errors). At least one valid indicator is needed."""
+    rows, errors = _read_rows(file, ["indicator"])
+    valid, seen = [], set()
+    for row_no, row in rows:
+        cleaned = clean_domain(row["indicator"])
         if cleaned is None:
-            errors.append({"row_no": row_no, "reason": f"Invalid indicator: '{raw_indicator}'"})
-            continue
-
-        if cleaned in seen:
+            errors.append({"row_no": row_no, "reason": f"Invalid indicator: '{row['indicator']}'"})
+        elif cleaned in seen:
             errors.append({"row_no": row_no, "reason": f"Duplicate indicator: '{cleaned}'"})
-            continue
-
-        seen.add(cleaned)
-        valid_rows.append(
-            {
-                "indicator": raw_indicator,
+        else:
+            seen.add(cleaned)
+            valid.append({
+                "indicator": row["indicator"],
                 "clean_indicator": cleaned,
-                "description": description,
-            }
-        )
-
-    if not valid_rows:
+                "description": row.get("description", ""),
+            })
+    if not valid:
         raise ValueError("The indicator file contains no valid indicators.")
-
-    indicators = pd.DataFrame(valid_rows, columns=INDICATOR_COLUMNS)
-    errors_df = pd.DataFrame(errors, columns=ERROR_COLUMNS)
-    return indicators, errors_df
+    return pd.DataFrame(valid, columns=INDICATOR_COLUMNS), _errors_table(errors)
 
 
 def load_allowlist(file):
-    """Load and clean an optional allowlist CSV, returning (set_of_domains, errors_df)."""
-    table = _read_csv_table(file, ["domain"])
-
+    """Return (set of trusted domains, errors)."""
+    rows, errors = _read_rows(file, ["domain"])
     allowed = set()
-    errors = []
-
-    for index, row in table.iterrows():
-        row_no = int(index) + 2
-        raw_domain = str(row["domain"]).strip()
-        cleaned = clean_domain(raw_domain)
+    for row_no, row in rows:
+        cleaned = clean_domain(row["domain"])
         if cleaned is None:
-            errors.append({"row_no": row_no, "reason": f"Invalid allowlist domain: '{raw_domain}'"})
-            continue
-        allowed.add(cleaned)
-
-    errors_df = pd.DataFrame(errors, columns=ERROR_COLUMNS)
-    return allowed, errors_df
+            errors.append({"row_no": row_no, "reason": f"Invalid allowlist domain: '{row['domain']}'"})
+        else:
+            allowed.add(cleaned)
+    return allowed, _errors_table(errors)
