@@ -1,0 +1,6 @@
+timestamp,client_ip,queried_domain,query_type,response_code
+2026-12-01 10:06:00,192.0.2.23,a.tunnel.example,A,NXDOMAIN
+2026-12-01 10:06:10,192.0.2.23,b.tunnel.example,A,NXDOMAIN
+2026-12-01 10:06:20,192.0.2.23,c.tunnel.example,A,NXDOMAIN
+2026-12-01 10:06:30,192.0.2.23,d.tunnel.example,A,NXDOMAIN
+2026-12-01 10:06:40,192.0.2.23,e.tunnel.example,A,NXDOMAIN
