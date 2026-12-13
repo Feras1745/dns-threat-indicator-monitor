@@ -1,2 +1,111 @@
-# dns-threat-indicator-monitor
-CyberOps Project 7: offline DNS Threat Indicator Monitoring Tool
+# DNS Threat Indicator Monitoring Tool
+
+CyberOps Project 7. A dashboard that checks exported DNS logs against a local list of
+suspicious domains. It works offline and never contacts any domain.
+
+A finding is a warning to check. It is not proof of compromise.
+
+## Team
+
+- Feras Rajaee Askar (leader)
+- Adam Tadros
+- Ali Wael Azzam
+- Abdelrahman Ahab
+
+## Install and run
+
+You need Python 3.10 or newer. Install once while online. The app then runs offline.
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+macOS: use `python3 -m venv .venv` and `source .venv/bin/activate`.
+
+The app opens at `http://localhost:8501`.
+
+## Signing in
+
+There are no default passwords.
+
+1. On the first run, create the manager account and choose a password of 8 characters or more.
+2. The manager adds other accounts in the **Activity log** tab.
+3. A Tier 1 Analyst sees their own activity. A SOC Manager sees everyone's and can export it.
+
+Passwords are stored as salted PBKDF2 hashes in `reviews.db`, which is not uploaded to GitHub.
+
+## How to use it
+
+1. Upload a DNS log and an indicator list in the sidebar. The allowlist is optional.
+2. Read the counts and the rejected rows.
+3. Filter the findings and pick one to review.
+4. Choose a status, write a note and press **Save review**.
+5. Download the findings (CSV) or the summary.
+
+Sample files are in `data/`. All of them are made up.
+
+## Input files
+
+All files are CSV, saved as UTF-8.
+
+| File | Column | Meaning |
+|---|---|---|
+| DNS log | `timestamp` | Time as `YYYY-MM-DD HH:MM:SS` |
+| DNS log | `client_ip` | Address of the computer that asked |
+| DNS log | `queried_domain` | Domain that was asked for |
+| DNS log | `query_type` | Record type, for example `A` |
+| DNS log | `response_code` | Answer, for example `NOERROR` or `NXDOMAIN` |
+| Indicator list | `indicator` | Suspicious domain. `bad[.]test` is accepted |
+| Indicator list | `description` | Optional note |
+| Allowlist | `domain` | Trusted domain |
+
+Broken rows are skipped and listed with their line number.
+
+## Detection rules
+
+| Rule | Priority | Meaning | Default |
+|---|---|---|---|
+| exact | High | The domain is on the indicator list | always on |
+| suffix | Medium | The domain is under a listed domain, split at dots | on |
+| many_subdomains | Medium | One client asks for many names under one parent | 5 in 1 minute |
+| frequency | Low | One client asks for the same domain many times | 5 in 1 minute |
+
+`a.bad.test` matches `bad.test`. `notbad.test` and `bad.test.example` do not.
+The allowlist hides only the last two rules. It never hides an indicator match.
+
+## Safety
+
+- No DNS lookups or web requests.
+- Domains are never links, and the summary writes them as `bad[.]test`.
+- CSV exports stop spreadsheet formulas from running.
+
+## Tests
+
+```
+python -m pytest
+```
+
+Manual results, screenshots and a backup video are in `docs/test-results/`.
+
+## Folders
+
+```
+app.py            dashboard
+dns_monitor/      loading, cleaning, matching, counting rules, reviews, users, export
+data/             sample files
+tests/            automated tests
+docs/             notes and test results
+```
+
+## Limitations
+
+- It reads saved files, not live traffic.
+- The sign-in protects the app, not the database file. Someone with access to the computer can edit or delete `reviews.db`.
+- There is no lock after repeated wrong passwords.
+- The subdomain rule knows only a short list of two-part endings such as `co.uk` and `edu.eg`.
+- Normal software, such as updaters, can trigger the counting rules, so every finding needs a person to check it.
