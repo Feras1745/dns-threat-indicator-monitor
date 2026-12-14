@@ -1,5 +1,5 @@
 ============================= test session starts ==============================
-platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /usr/local/bin/python
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /usr/local/bin/python3
 rootdir: /tmp/final
 plugins: anyio-4.15.1, platformdirs-4.13.5
 collecting ... collected 85 items
@@ -83,11 +83,11 @@ tests/test_subdomains.py::test_bad_settings PASSED                       [ 89%]
 tests/test_users.py::test_first_manager_can_only_be_created_once PASSED  [ 90%]
 tests/test_users.py::test_right_and_wrong_password PASSED                [ 91%]
 tests/test_users.py::test_password_is_not_stored PASSED                  [ 92%]
-tests/test_users.py::test_bad_account_details_are_refused[ab-K8Mo1cuQmVBWo_aZ-Tier 1 Analyst] PASSED [ 94%]
-tests/test_users.py::test_bad_account_details_are_refused[bad name-K8Mo1cuQmVBWo_aZ-Tier 1 Analyst] PASSED [ 95%]
-tests/test_users.py::test_bad_account_details_are_refused[adam-short-Tier 1 Analyst] PASSED [ 96%]
-tests/test_users.py::test_bad_account_details_are_refused[adam-K8Mo1cuQmVBWo_aZ-Admin] PASSED [ 97%]
+tests/test_users.py::test_bad_account_details_are_refused[short name] PASSED [ 94%]
+tests/test_users.py::test_bad_account_details_are_refused[space in name] PASSED [ 95%]
+tests/test_users.py::test_bad_account_details_are_refused[short password] PASSED [ 96%]
+tests/test_users.py::test_bad_account_details_are_refused[unknown role] PASSED [ 97%]
 tests/test_users.py::test_same_username_twice_is_refused PASSED          [ 98%]
 tests/test_users.py::test_activity_log_is_newest_first_and_can_be_filtered PASSED [100%]
 
-============================== 85 passed in 1.64s ==============================
+============================== 85 passed in 0.97s ==============================

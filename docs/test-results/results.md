@@ -29,7 +29,7 @@ Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.cs
 | 19 | Saved line 3 as Confirmed suspicious, then chose it under Review status | Only line 3 is shown | Only line 3 was shown | Pass | test-19.png |
 | 20 | Added a Tier 1 Analyst, signed in as that analyst and opened the Activity log | Only their own actions, and no Add an account form | Only their own sign-in was listed, with no form | Pass | test-20.png |
 
-Tests 19 and 20 were added to the plan later and run on commit dbd2278.
+Tests 19 and 20 were added to the plan later and run on commit 2649e1d.
 
 ## Project brief: minimum tests
 
@@ -47,8 +47,9 @@ Tests 19 and 20 were added to the plan later and run on commit dbd2278.
 - `python -m pytest`: 85 passed (full output in `pytest-output.txt`).
 - The automated tests and tests 1 to 11 and 13 to 20 ran with network access disabled.
 
-After the manual tests, the subdomain rule was changed to skip reverse lookups (commit dbd2278). The
-automated tests and test 14 were run again on that version and passed.
+Two small changes came after the other manual tests: the subdomain rule now skips reverse lookups, and
+the app no longer shows Streamlit's Deploy button. The automated tests and tests 14, 19 and 20 were run
+again on the latest app version (commit 2649e1d) and passed.
 
 ## Quality checks
 
@@ -62,7 +63,7 @@ automated tests and test 14 were run again on that version and passed.
 
 ## Windows and macOS
 
-The **Windows and macOS check** (run 2, commit dbd2278, 14 December 2026) passed on both systems:
+The **Windows and macOS check** (run 3, commit 2649e1d, 14 December 2026) passed on both systems:
 
 - the automated tests;
 - a start of the app that signed in, loaded the sample files and found the same 3 findings.
