@@ -1,4 +1,4 @@
-# Adam Tadros: contribution notes
+# Adam Nabil Tadros: contribution notes
 
 ## What I built
 
