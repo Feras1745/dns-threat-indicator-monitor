@@ -41,13 +41,13 @@ Test numbers are from [the test plan](test-plan.md).
 | 6 | Show the matched value and the log lines behind it | Adam | 6 |
 | 7 | Filter by client, domain, match status and response code | Adam | 9 |
 | 8 | Save the analyst's review | Adam | 10, 19 |
-| 9 | Export the results to CSV | Ali | 9 |
+| 9 | Export the results to CSV | Aly | 9 |
 | 10 | Work offline | Adam | 12 |
 | 11 | Allow a list of trusted domains | Adam | 11 |
 | 12 | Show query charts, including queries per minute | Adam | 13 |
 | 13 | Detect many different subdomains | Feras | 14 |
 | 14 | Put the most urgent findings first | Adam | 15 |
-| 15 | Make a summary with unclickable domains | Ali | 16 |
+| 15 | Make a summary with unclickable domains | Aly | 16 |
 | 16 | Accept indicators written like `bad[.]test` | Abdelrahman | 17 |
 | 17 | Require sign-in and keep an activity log | Adam | 18, 20, `test_users.py` |
 

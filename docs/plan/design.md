@@ -43,8 +43,8 @@ The trusted domain list only hides findings from step 4b. It never hides a match
 | Activity | `log_action(user, action, target, details)` | Nothing, it saves one line | Adam |
 | Activity | `load_activity()` | The activity log, newest first | Adam |
 | Activity | `filter_activity(table, usernames, actions, word)` | Only the matching lines | Adam |
-| Export | `to_csv(findings)` | A table file (CSV) | Ali |
-| Export | `summary_report(findings)` | A short summary | Ali |
+| Export | `to_csv(findings)` | A table file (CSV) | Aly |
+| Export | `summary_report(findings)` | A short summary | Aly |
 
 ## Data dictionary
 
