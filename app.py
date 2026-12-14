@@ -239,8 +239,11 @@ def review_finding(shown, logs):
 
     def label(finding_id):
         row = rows[finding_id]
-        return (f"{row['priority']} | {row['method']} | {row['client_ip']} | "
-                f"{row['domain']} | rows {row['row_numbers']}")
+        numbers = row["row_numbers"].split(";")
+        # A big burst can have thousands of lines, so only say how many there are.
+        lines = (f"rows {row['row_numbers']}" if len(numbers) <= 6
+                 else f"{len(numbers)} rows, starting at row {numbers[0]}")
+        return f"{row['priority']} | {row['method']} | {row['client_ip']} | {row['domain']} | {lines}"
 
     chosen = st.selectbox("Finding", list(rows), format_func=label)
     finding = rows[chosen]
@@ -326,7 +329,9 @@ def dashboard(settings):
         if shown.empty:
             st.info("No findings match these filters.")
         else:
-            st.dataframe(style_findings(shown[FINDINGS_TABLE_COLUMNS]), hide_index=True)
+            # A fixed width keeps a long list of rows from pushing the other columns away.
+            st.dataframe(style_findings(shown[FINDINGS_TABLE_COLUMNS]), hide_index=True,
+                         column_config={"row_numbers": st.column_config.TextColumn(width=110)})
             show_downloads(shown)
             review_finding(shown, logs)
 
