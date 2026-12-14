@@ -19,6 +19,9 @@ both is 5 in 1 minute, a value chosen for our sample data.
 Checking a window from every query would report one long burst several times. When two windows share a
 query they are joined, so the analyst sees one finding.
 
+The second check also flagged reverse lookups (names ending in `.arpa`), which are normal traffic.
+The rule now skips them, and a test checks this.
+
 ## Why the second check
 
 Counting repeats cannot see `a.tunnel.example`, `b.tunnel.example` and so on, because every name is new.
