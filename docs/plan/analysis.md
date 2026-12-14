@@ -36,6 +36,12 @@ A finding is a warning to check, not proof of compromise.
 - The sign-in protects the app, not the database file. Someone with access to the computer can edit or
   delete `reviews.db`.
 - There is no lock after repeated wrong passwords.
+- A trusted name covers only that exact name. Trusting `good.example` does not hide findings for
+  `www.good.example`.
+- A review of a counting finding belongs to its log lines. If new limits or a new time window change those
+  lines, the finding shows "Needs review" again.
+- `reviews.db` is created in the folder you start the app from. Start it from the project folder, or saved
+  reviews will seem to be missing.
 
 ## What the analyst does with a finding
 

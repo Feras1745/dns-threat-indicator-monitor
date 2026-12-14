@@ -64,7 +64,7 @@ All input files are CSV files saved as UTF-8. All sample data is made up.
 
 | Field | What it means | Type | What is accepted | Example |
 |---|---|---|---|---|
-| `indicator` | A suspicious domain to watch for (an "indicator") | Text | A valid domain, listed once. `bad[.]test` is fine | `bad.test` |
+| `indicator` | A suspicious domain to watch for (an "indicator") | Text | A valid domain with at least one dot, listed once. `bad[.]test` is fine | `bad.test` |
 | `description` | Why it is on the list | Text | Optional | `Test indicator` |
 | `domain` | A trusted domain, in the allowlist file | Text | A valid domain | `repeat.example` |
 
