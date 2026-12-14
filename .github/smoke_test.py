@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
+import urllib.request  # only to wait for the app on localhost; no domain is contacted
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
