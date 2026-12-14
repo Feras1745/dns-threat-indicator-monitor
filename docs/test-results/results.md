@@ -54,8 +54,8 @@ again on commit 2649e1d and passed.
 A later change (commit 7f267fe) only shortens long lists of row numbers on screen. The automated tests and
 the Windows and macOS check were run again on it and passed.
 
-The next change (commit 4e63740) rejects indicators with no dot, such as `test`. The automated tests and
-the Windows and macOS check were run again on it and passed.
+The next change (commit 77734bb) rejects indicators with no dot, such as `test`. The automated tests and
+the Windows and macOS check were run again on commit 4e63740, which includes it, and passed.
 
 ## Quality checks
 
