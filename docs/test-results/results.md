@@ -4,12 +4,12 @@ Owner: Abdelrahman Ahab
 Date: 14 December 2026
 App version (commit): 2d2d775
 
-Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.csv`, no allowlist, subdomain switch on, 5 queries, 1 minute.
+Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.csv`, no allowlist, Match subdomains of indicators on, 5 queries, 1 minute.
 
 | No. | What I did | What should happen | What happened | Pass / Fail | Screenshot |
 |---|---|---|---|---|---|
-| 1 | Turned the subdomain switch off | Line 3 is an exact match, no suffix finding | Exact 1 (line 3), suffix 0 | Pass | test-1.png |
-| 2 | Turned the switch on | Lines 5 and 6 are not matched | Only lines 3 and 4 matched | Pass | test-2.png |
+| 1 | Turned Match subdomains of indicators off | Line 3 is an exact match, no suffix finding | Exact 1 (line 3), suffix 0 | Pass | test-1.png |
+| 2 | Turned it on | Lines 5 and 6 are not matched | Only lines 3 and 4 matched | Pass | test-2.png |
 | 3 | Turned it off, then on | The line 4 finding goes away, then comes back | It went away and came back | Pass | test-3.png |
 | 4 | Looked at the frequency finding | Only one, lines 7 to 11 | One finding, lines 7 to 11 | Pass | test-4.png |
 | 5 | Set the time window to 2 minutes, then back to 1 | A second frequency finding, lines 16 to 20 | Lines 16 to 20 appeared, then went away | Pass | test-5.png |
@@ -26,6 +26,10 @@ Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.cs
 | 16 | Downloaded the summary and opened it | 3 findings, domains like bad[.]test | 3 findings, all domains defanged | Pass | test-16.png |
 | 17 | Uploaded indicators_defanged.csv | Line 3 is still an exact match | Line 3 matched exactly | Pass | test-17.png |
 | 18 | Logged out, tried a wrong password, signed in and opened the Activity log | An error message, then LOGOUT, LOGIN_FAILED and LOGIN | "Wrong username or password.", then all three in the log | Pass | test-18.png |
+| 19 | Saved line 3 as Confirmed suspicious, then chose it under Review status | Only line 3 is shown | Only line 3 was shown | Pass | test-19.png |
+| 20 | Added a Tier 1 Analyst, signed in as that analyst and opened the Activity log | Only their own actions, and no Add an account form | Only their own sign-in was listed, with no form | Pass | test-20.png |
+
+Tests 19 and 20 were added to the plan later and run on commit dbd2278.
 
 ## Project brief: minimum tests
 
@@ -41,11 +45,20 @@ Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.cs
 ## Automated tests and offline check
 
 - `python -m pytest`: 85 passed (full output in `pytest-output.txt`).
-- A log of 10,000 lines was loaded and shown in under 2 seconds.
-- The automated tests and tests 1 to 11 and 13 to 18 ran with network access disabled.
+- The automated tests and tests 1 to 11 and 13 to 20 ran with network access disabled.
 
 After the manual tests, the subdomain rule was changed to skip reverse lookups (commit dbd2278). The
 automated tests and test 14 were run again on that version and passed.
+
+## Quality checks
+
+| Check | What happened | Pass / Fail |
+|---|---|---|
+| Speed | A 10,000 line log was shown in under 4 seconds, even with 5,000 matches | Pass |
+| Offline | The automated and manual tests worked with the network switched off (test 12 not run) | Pass |
+| No clickable domains | No domain was a link | Pass |
+| Windows and macOS | Passed on both (details below) | Pass |
+| No password in the code | None written in it; only salted hashes are saved | Pass |
 
 ## Windows and macOS
 
