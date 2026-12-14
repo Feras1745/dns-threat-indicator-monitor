@@ -40,13 +40,16 @@ Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.cs
 
 ## Automated tests and offline check
 
-- `python -m pytest`: 84 passed (full output in `pytest-output.txt`).
+- `python -m pytest`: 85 passed (full output in `pytest-output.txt`).
 - A log of 10,000 lines was loaded and shown in under 2 seconds.
 - The automated tests and tests 1 to 11 and 13 to 18 ran with network access disabled.
 
+After the manual tests, the subdomain rule was changed to skip reverse lookups (commit dbd2278). The
+automated tests and test 14 were run again on that version and passed.
+
 ## Windows and macOS
 
-The **Windows and macOS check** (run 1, commit 2283288, 14 December 2026) passed on both systems:
+The **Windows and macOS check** (run 2, commit dbd2278, 14 December 2026) passed on both systems:
 
 - the automated tests;
 - a start of the app that signed in, loaded the sample files and found the same 3 findings.
