@@ -81,6 +81,8 @@ Broken rows are skipped and listed with their line number.
 `a.bad.test` matches `bad.test`. `notbad.test` and `bad.test.example` do not.
 The allowlist hides only the last two rules. It never hides an indicator match.
 
+The full rules, with examples, are in [the design page](docs/plan/design.md#detection-rules).
+
 ## Safety
 
 - No DNS lookups or web requests.
@@ -114,4 +116,5 @@ docs/             plan, notes and test results
 - The sign-in protects the app, not the database file. Someone with access to the computer can edit or delete `reviews.db`.
 - There is no lock after repeated wrong passwords.
 - The subdomain rule knows only a short list of two-part endings such as `co.uk` and `edu.eg`.
+- The subdomain rule skips reverse lookups (`.arpa`), so data hidden in them would be missed.
 - Normal software, such as updaters, can trigger the counting rules, so every finding needs a person to check it.
