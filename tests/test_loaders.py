@@ -59,6 +59,11 @@ def test_load_indicators_defanged_and_duplicates():
     assert indicators.loc[0, "clean_indicator"] == "bad.test"
     assert len(errors) == 1
     assert errors.loc[0, "row_no"] == 3
+    # A name with no dot is too broad, so it is rejected.
+    one_part = io.StringIO("indicator,description\ntest,Too broad\nbad.test,Fine\n")
+    indicators, errors = load_indicators(one_part)
+    assert list(indicators["clean_indicator"]) == ["bad.test"]
+    assert list(errors["row_no"]) == [2]
 
 
 def test_load_allowlist():
