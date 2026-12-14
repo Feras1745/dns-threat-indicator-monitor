@@ -83,7 +83,7 @@ All files are CSV, saved as UTF-8.
 | DNS log | `queried_domain` | Domain that was asked for |
 | DNS log | `query_type` | Record type, for example `A` |
 | DNS log | `response_code` | Answer, for example `NOERROR` or `NXDOMAIN` |
-| Indicator list | `indicator` | Suspicious domain. `bad[.]test` is accepted |
+| Indicator list | `indicator` | Suspicious domain with at least one dot. `bad[.]test` is accepted |
 | Indicator list | `description` | Optional note |
 | Allowlist | `domain` | Trusted domain |
 
