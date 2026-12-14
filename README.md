@@ -11,7 +11,7 @@ A finding is a warning to check. It is not proof of compromise.
 |---|---|
 | Feras Rajaee Askar (leader) | Planning, `frequency.py`, `subdomains.py` |
 | Adam Tadros | `loaders.py`, `matching.py`, `reviews.py`, `users.py`, `app.py` |
-| Ali Wael Azzam | `export.py`, report |
+| Aly Wael Azzam | `export.py`, report |
 | Abdelrahman Ahab | `cleaning.py`, sample files, manual tests |
 
 ## Built with
