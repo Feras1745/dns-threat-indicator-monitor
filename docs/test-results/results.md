@@ -49,7 +49,10 @@ Tests 19 and 20 were added to the plan later and run on commit 2649e1d.
 
 Two small changes came after the other manual tests: the subdomain rule now skips reverse lookups, and
 the app no longer shows Streamlit's Deploy button. The automated tests and tests 14, 19 and 20 were run
-again on the latest app version (commit 2649e1d) and passed.
+again on commit 2649e1d and passed.
+
+A later change (commit 7f267fe) only shortens long lists of row numbers on screen. The automated tests and
+the Windows and macOS check were run again on it and passed.
 
 ## Quality checks
 
@@ -63,7 +66,7 @@ again on the latest app version (commit 2649e1d) and passed.
 
 ## Windows and macOS
 
-The **Windows and macOS check** (run 3, commit 2649e1d, 14 December 2026) passed on both systems:
+The **Windows and macOS check** (run 4, commit 7f267fe, 14 December 2026) passed on both systems:
 
 - the automated tests;
 - a start of the app that signed in, loaded the sample files and found the same 3 findings.
