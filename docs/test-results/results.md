@@ -16,15 +16,16 @@ Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.cs
 | 6 | Chose the line 4 finding under Review a finding | Supporting row shows A.Bad.Test. and a.bad.test | Both values shown | Pass | test-6.png |
 | 7 | Uploaded indicators_empty.csv, then indicators_wrong_header.csv | A clear message each time, no results | "The indicator file contains no valid indicators.", then "Missing required column(s): indicator." | Pass | test-7.png |
 | 8 | Uploaded log_missing_column.csv, log_empty.csv, then the sample | Two clear messages, then lines 21 to 23 rejected | "Missing required column(s): client_ip.", "The DNS log file contains no data rows.", then lines 21 to 23 rejected | Pass | test-8.png |
-| 9 | Filtered Client 192.0.2.11, removed it, filtered NXDOMAIN, downloaded the CSV | 1 finding, then 2; the file has those 2 | 1, then 2; the CSV had bad.test and a.bad.test | Pass | test-9.png |
+| 9 | Filtered one at a time by client 192.0.2.11, domain repeat, match status suffix and response code NXDOMAIN, then downloaded the CSV | 1, 1, 1, then 2; the file has those 2 | 1, 1, 1, then 2; the CSV had bad.test and a.bad.test | Pass | test-9.png |
 | 10 | Marked line 3 Confirmed suspicious, wrote a note, saved, restarted the app | Status and note are still there | Both were still there | Pass | test-10.png |
 | 11 | Uploaded allowlist.csv | Frequency finding disappears, exact and suffix stay | 1 removed by allowlist, 2 findings left | Pass | test-11.png |
 | 12 | Follow the README on another computer with the internet off | Everything works | Not run yet | Not run | - |
-| 13 | Looked at the charts | repeat.example 5, slow.example 5, quiet.example 4, five others 1 | The chart showed these counts | Pass | test-13.png |
+| 13 | Looked at the top 10 chart, then the per-minute chart for repeat.example and slow.example | 5, 5 and 4; then 5 in one minute, and 3 and 2 in two minutes | The charts showed these counts | Pass | test-13.png |
 | 14 | Uploaded dns_log_subdomains.csv as the log | One finding: many_subdomains, tunnel.example, count 5 | Exactly that finding | Pass | test-14.png |
 | 15 | Checked the order of findings | High, then Medium, then Low | High, Medium, Low | Pass | test-15.png |
 | 16 | Downloaded the summary and opened it | 3 findings, domains like bad[.]test | 3 findings, all domains defanged | Pass | test-16.png |
 | 17 | Uploaded indicators_defanged.csv | Line 3 is still an exact match | Line 3 matched exactly | Pass | test-17.png |
+| 18 | Logged out, tried a wrong password, signed in and opened the Activity log | An error message, then LOGOUT, LOGIN_FAILED and LOGIN | "Wrong username or password.", then all three in the log | Pass | test-18.png |
 
 ## Project brief: minimum tests
 
@@ -41,7 +42,16 @@ Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.cs
 
 - `python -m pytest`: 84 passed (full output in `pytest-output.txt`).
 - A log of 10,000 lines was loaded and shown in under 2 seconds.
-- The automated tests and tests 1 to 11 and 13 to 17 ran with network access disabled.
+- The automated tests and tests 1 to 11 and 13 to 18 ran with network access disabled.
+
+## Windows and macOS
+
+The **Windows and macOS check** (run 1, commit 2283288, 14 December 2026) passed on both systems:
+
+- the automated tests;
+- a start of the app that signed in, loaded the sample files and found the same 3 findings.
+
+These ran on GitHub's test machines with internet access, so test 12 still has to be done by a person.
 
 ## Failures sent to code owners
 
