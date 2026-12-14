@@ -95,6 +95,8 @@ python -m pytest
 
 Manual results, screenshots and a backup video are in `docs/test-results/`.
 
+The **Windows and macOS check** on the Actions tab runs the tests and a short app check on both systems.
+
 ## Folders
 
 ```
@@ -103,6 +105,7 @@ dns_monitor/      loading, cleaning, matching, counting rules, reviews, users, e
 data/             sample files
 tests/            automated tests
 docs/             plan, notes and test results
+.github/          the Windows and macOS check
 ```
 
 ## Limitations
