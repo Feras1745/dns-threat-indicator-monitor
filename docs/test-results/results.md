@@ -2,7 +2,7 @@
 
 Owner: Abdelrahman Ahab
 Date: 14 December 2026
-App version (commit): eb9f164
+App version (commit): 2d2d775
 
 Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.csv`, no allowlist, subdomain switch on, 5 queries, 1 minute.
 
@@ -39,7 +39,8 @@ Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.cs
 
 ## Automated tests and offline check
 
-- `python -m pytest`: 83 passed (full output in `pytest-output.txt`).
+- `python -m pytest`: 84 passed (full output in `pytest-output.txt`).
+- A log of 10,000 lines was loaded and shown in under 2 seconds.
 - The automated tests and tests 1 to 11 and 13 to 17 ran with network access disabled.
 
 ## Failures sent to code owners
