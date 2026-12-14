@@ -124,6 +124,9 @@ def load_indicators(file):
         cleaned = clean_domain(row["indicator"])
         if cleaned is None:
             errors.append({"row_no": row_no, "reason": f"Invalid indicator: '{row['indicator']}'"})
+        elif "." not in cleaned:
+            # One part such as "test" would match every domain that ends in it.
+            errors.append({"row_no": row_no, "reason": f"Indicator needs a dot: '{row['indicator']}'"})
         elif cleaned in seen:
             errors.append({"row_no": row_no, "reason": f"Duplicate indicator: '{cleaned}'"})
         else:
