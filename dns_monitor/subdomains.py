@@ -12,6 +12,9 @@ SECOND_LEVEL = {"ac", "co", "com", "edu", "gov", "net", "org"}
 def parent_domain(domain):
     """Return the parent of a subdomain, or None if the name is not a subdomain."""
     labels = domain.split(".")
+    # Reverse lookups (names ending in .arpa) are normal traffic, so they are not counted.
+    if labels[-1] == "arpa":
+        return None
     size = 2
     if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in SECOND_LEVEL:
         size = 3
