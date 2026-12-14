@@ -139,7 +139,7 @@ app.py            dashboard
 dns_monitor/      loading, cleaning, matching, counting rules, reviews, users, export
 data/             sample files
 tests/            automated tests
-docs/             plan, notes and test results
+docs/             plan, notes, test results, final report and screenshots
 .github/          the Windows and macOS check
 ```
 
