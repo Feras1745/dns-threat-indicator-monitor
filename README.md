@@ -102,7 +102,7 @@ app.py            dashboard
 dns_monitor/      loading, cleaning, matching, counting rules, reviews, users, export
 data/             sample files
 tests/            automated tests
-docs/             notes and test results
+docs/             plan, notes and test results
 ```
 
 ## Limitations
