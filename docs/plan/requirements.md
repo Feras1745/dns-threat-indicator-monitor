@@ -39,17 +39,17 @@ Test numbers are from [the test plan](test-plan.md).
 | 4 | Match subdomains only at a dot, with an on/off switch | Adam | 2, 3 |
 | 5 | Detect repeated queries, with limits you can change | Feras | 4, 5 |
 | 6 | Show the matched value and the log lines behind it | Adam | 6 |
-| 7 | Filter by client, domain, match type and response code | Adam | 9 |
+| 7 | Filter by client, domain, match status and response code | Adam | 9 |
 | 8 | Save the analyst's review | Adam | 10 |
 | 9 | Export the results to CSV | Ali | 9 |
 | 10 | Work offline | Adam | 12 |
 | 11 | Allow a list of trusted domains | Adam | 11 |
-| 12 | Show query charts | Adam | 13 |
+| 12 | Show query charts, including queries per minute | Adam | 13 |
 | 13 | Detect many different subdomains | Feras | 14 |
 | 14 | Put the most urgent findings first | Adam | 15 |
 | 15 | Make a summary with unclickable domains | Ali | 16 |
 | 16 | Accept indicators written like `bad[.]test` | Abdelrahman | 17 |
-| 17 | Require sign-in and keep an activity log | Adam | `test_users.py` |
+| 17 | Require sign-in and keep an activity log | Adam | 18, `test_users.py` |
 
 ## How well it must do it
 
@@ -59,5 +59,5 @@ Test numbers are from [the test plan](test-plan.md).
 | 2 | Every finding can be traced to its log lines | Test 6 |
 | 3 | No domain can be clicked | Look at each screen |
 | 4 | 10,000 log lines take less than 10 seconds | Time the whole app |
-| 5 | It runs on Windows and macOS | Try it on both |
+| 5 | It runs on Windows and macOS | The [Windows and macOS check](../../.github/workflows/cross-platform.yml) on both |
 | 6 | No password is written in the code | `users.py` stores only salted hashes |
