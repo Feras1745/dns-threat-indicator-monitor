@@ -50,6 +50,11 @@ def test_clients_are_counted_separately():
     assert detect_many_subdomains(logs).empty
 
 
+def test_reverse_lookups_do_not_alert():
+    names = [f"{number}.2.0.192.in-addr.arpa" for number in range(1, 6)]
+    assert detect_many_subdomains(make_logs(names)).empty
+
+
 @pytest.mark.parametrize(
     "name, parent",
     [
