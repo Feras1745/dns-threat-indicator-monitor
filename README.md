@@ -10,7 +10,7 @@ A finding is a warning to check. It is not proof of compromise.
 | Member | Part |
 |---|---|
 | Feras Rajaee Askar (leader) | Planning, `frequency.py`, `subdomains.py` |
-| Adam Tadros | `loaders.py`, `matching.py`, `reviews.py`, `users.py`, `app.py` |
+| Adam Nabil Tadros | `loaders.py`, `matching.py`, `reviews.py`, `users.py`, `app.py` |
 | Aly Wael Azzam | `export.py`, report |
 | Abdelrahman Ahab | `cleaning.py`, sample files, manual tests |
 
@@ -22,6 +22,7 @@ A finding is a warning to check. It is not proof of compromise.
 | Streamlit | The dashboard |
 | pandas | Reading and filtering the tables |
 | SQLite (built into Python) | Saved reviews, accounts and the activity log |
+| Jinja2 | Colouring the findings table |
 | pytest | Automated tests |
 
 ## Install and run
@@ -104,15 +105,16 @@ The full rules, with examples, are in [the design page](docs/plan/design.md#dete
 
 ## Our additions
 
-The brief asks for matching, one frequency check, review and export. We added these:
+The brief asks for matching, one frequency check, review and export. We added these. The allowlist and the
+charts are the brief's optional extensions; the others are our own ideas.
 
 | Addition | Why it helps | By | Checked by |
 |---|---|---|---|
 | Many subdomains rule | Finds new names that a repeat count misses, as in DNS tunnelling | Feras | Test 14, `test_subdomains.py` |
 | Sign-in, two roles and an activity log | Shows who reviewed and exported what | Adam | Tests 18 and 20, `test_users.py` |
 | High, Medium and Low priority | The most urgent findings come first | Adam | Test 15, `test_matching.py` |
-| Trusted domain list (allowlist) | Fewer false alarms, without hiding listed domains | Adam | Test 11, `test_matching.py` |
-| Query charts | Shows bursts at a glance | Adam | Test 13 |
+| Trusted domain list (allowlist), optional extension in the brief | Fewer false alarms, without hiding listed domains | Adam | Test 11, `test_matching.py` |
+| Query charts, optional extension in the brief | Shows bursts at a glance | Adam | Test 13 |
 | Indicators written like `bad[.]test` | Lists can be shared without clickable domains | Abdelrahman | Test 17, `test_cleaning.py` |
 | Safe CSV and summary | No spreadsheet formulas and no clickable domains | Aly | Test 16, `test_export.py` |
 
@@ -148,6 +150,9 @@ docs/             plan, notes, test results, final report and screenshots
 - It reads saved files, not live traffic.
 - The sign-in protects the app, not the database file. Someone with access to the computer can edit or delete `reviews.db`.
 - There is no lock after repeated wrong passwords.
+- A trusted name covers only that exact name, not the names under it.
+- A review of a counting finding shows "Needs review" again if new limits change its log lines.
+- Start the app from the project folder, because `reviews.db` is created in the folder you start it from.
 - The subdomain rule knows only a short list of two-part endings such as `co.uk` and `edu.eg`.
 - The subdomain rule skips reverse lookups (`.arpa`), so data hidden in them would be missed.
 - Normal software, such as updaters, can trigger the counting rules, so every finding needs a person to check it.
