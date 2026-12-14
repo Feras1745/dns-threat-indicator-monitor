@@ -15,6 +15,7 @@
 |---|---|---|
 | A domain that is not on the list | Matching needs the domain to be listed | Keep the list up to date |
 | Very slow queries | They never reach the limit inside one window | Add a second, longer window |
+| Data hidden in reverse lookups | The subdomain rule skips names ending in `.arpa` | Add a separate check for unusual reverse lookups |
 | Only a few subdomains at a time | Fewer than 5 in the window | Lower the limit after studying normal traffic |
 | Several devices sharing the work | Each device is counted alone | Also count each domain across devices |
 | Encrypted DNS sent somewhere else | The query never reaches this log | Collect logs from that server too |

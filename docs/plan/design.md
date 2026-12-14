@@ -73,7 +73,7 @@ All input files are CSV files saved as UTF-8. All sample data is made up.
 | Field | What it means | Type | Example |
 |---|---|---|---|
 | `row_no` | Line number in the file. The header is line 1 | Number | `3` |
-| `clean_domain` | The domain in small letters, without outer spaces or a final dot | Text | `a.bad.test` |
+| `clean_domain` | The domain after [cleaning](#first-clean-the-domain) | Text | `a.bad.test` |
 | `clean_indicator` | The suspicious domain after the same cleaning | Text | `bad.test` |
 | `reason` | Why a row was rejected | Text | `Invalid timestamp: 'yesterday'` |
 
@@ -108,25 +108,77 @@ The app keeps its own data in one file on the computer, `reviews.db`. It is neve
 
 ## Detection rules
 
-**Exact:** the clean domain is the same as an indicator.
+A finding is a warning for a person to check. It is not proof of compromise. Each finding shows the
+device, the domain, the log line numbers, why it was flagged and, for a list match, the listed domain.
 
-**Suffix:** the domain ends with a dot and then the indicator. `a.bad.test` matches `bad.test`;
-`notbad.test` and `bad.test.example` do not. If two indicators fit, the longer one is used.
+### First, clean the domain
 
-**Repeated queries**
+Before any rule runs, every domain is written the same way:
 
-1. Group the lines with the same device and domain and sort them by time.
-2. From each query, count how many fall inside the time window.
-3. 5 or more within 1 minute raises a finding. Both numbers can be changed.
-4. Windows that share a query are joined, so one long burst shows up once.
+- spaces at both ends are removed
+- capital letters become small letters
+- `[.]` and `(.)` become a normal dot
+- one final dot is removed
 
-**Many different subdomains (our own addition):** counting repeats misses a device that asks for
-`a.tunnel.example`, then `b.tunnel.example`, because every name appears once.
+So `A.Bad[.]Test.` becomes `a.bad.test`. A row with a domain that is still not valid is rejected and
+shown with its line number.
 
-1. Find the parent domain: the last two parts, or three for names such as `uni.edu.eg`.
-2. Group the lines by device and parent domain.
-3. Count the different names inside the time window.
+### The four rules
+
+| Rule (name in the app) | What it finds | Priority | Default |
+|---|---|---|---|
+| `exact` | The domain is on the suspicious domain list | High | Always on |
+| `suffix` | The domain is under a listed domain | Medium | On, with a switch to turn it off |
+| `many_subdomains` | One device asks for many different names under one parent | Medium | 5 names in 1 minute |
+| `frequency` | One device asks for the same domain again and again | Low | 5 queries in 1 minute |
+
+An **indicator** is one domain on the suspicious domain list.
+
+### `exact` and `suffix`: the suspicious domain list
+
+With `bad.test` on the list:
+
+| Domain asked | Result |
+|---|---|
+| `bad.test` | `exact` |
+| `a.bad.test` | `suffix` |
+| `notbad.test` | No match, because there is no dot before `bad.test` |
+| `bad.test.example` | No match, because the name does not end with `bad.test` |
+
+- If two listed domains fit, the longer one is used.
+- Every matching log line is its own finding.
+
+### `frequency`: the same domain again and again
+
+1. Take one device and one domain.
+2. Starting at each query, count the queries in the next minute.
+3. 5 or more raises a finding.
+
+The minute can start at any second, and a query exactly 60 seconds later still counts.
+
+### `many_subdomains`: many different names (our own addition)
+
+`frequency` misses a device that asks for `a.tunnel.example`, then `b.tunnel.example`, because each
+name appears only once.
+
+1. Find the parent domain: the last two parts (`tunnel.example`), or the last three for endings such
+   as `edu.eg` (`uni.edu.eg`).
+2. Take one device and one parent domain.
+3. Count the different names under that parent in 1 minute. The parent name itself is not counted.
 4. 5 or more raises a finding.
 
-**Allowlist and priority:** a trusted domain hides only the two counting findings, never an indicator
-match. Priority is High for exact, Medium for suffix and many subdomains, and Low for repeats.
+Reverse lookups (names ending in `.arpa`) are skipped, because they are normal traffic.
+
+### For both counting rules
+
+- The limits and the time window can be changed in the sidebar.
+- Time windows that share a query are joined into one finding. So one finding can be longer than the
+  window, for example 9 queries in 120 seconds.
+
+### Trusted domains and priority
+
+- The trusted domain list (allowlist) hides only `frequency` and `many_subdomains` findings. It never
+  hides `exact` or `suffix`.
+- The name must be the same. Trusting `vendor.example` does not hide `updates.vendor.example`.
+- For `many_subdomains`, add the parent domain to the list.
+- Findings are shown High first, then Medium, then Low.

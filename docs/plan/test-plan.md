@@ -41,5 +41,5 @@ Actual results and screenshots are in [`docs/test-results/`](../test-results/res
 
 Run `python -m pytest`. There is one test file for each module in `tests/`.
 
-The two counting rules have 23 tests (12 for repeated queries, 11 for subdomains): both sides of each
-limit, inside and outside the time window, two devices, mixed line order, an empty log and wrong settings.
+The two counting rules have 24 tests (12 for repeated queries, 12 for subdomains): both sides of each
+limit, inside and outside the time window, two devices, mixed line order, reverse lookups, an empty log and wrong settings.
