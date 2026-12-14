@@ -36,7 +36,7 @@ def test_password_is_not_stored(tmp_path):
     ("bad name", PASSWORD, "Tier 1 Analyst"),
     ("adam", "short", "Tier 1 Analyst"),
     ("adam", PASSWORD, "Admin"),
-])
+], ids=["short name", "space in name", "short password", "unknown role"])
 def test_bad_account_details_are_refused(tmp_path, name, password, role):
     with pytest.raises(ValueError):
         users.create_account(name, password, role, tmp_path / "reviews.db")
