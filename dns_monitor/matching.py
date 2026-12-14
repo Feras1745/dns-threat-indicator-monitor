@@ -59,9 +59,9 @@ def match_indicators(logs, indicators, use_suffix=True):
         desc_note = f" ({description})" if description else ""
 
         if method == "exact":
-            reason = f"{client_ip} queried {domain}, an exact match for indicator {matched}{desc_note}."
+            reason = f"{client_ip} queried {domain}, an exact match for indicator {matched}{desc_note}, in log row {row_no}."
         else:
-            reason = f"{client_ip} queried {domain}, a subdomain of indicator {matched}{desc_note}."
+            reason = f"{client_ip} queried {domain}, a subdomain of indicator {matched}{desc_note}, in log row {row_no}."
 
         findings.append(
             {
