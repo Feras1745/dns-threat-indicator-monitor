@@ -14,6 +14,16 @@ A finding is a warning to check. It is not proof of compromise.
 | Ali Wael Azzam | `export.py`, report |
 | Abdelrahman Ahab | `cleaning.py`, sample files, manual tests |
 
+## Built with
+
+| Tool | Used for |
+|---|---|
+| Python 3.10 or newer | The whole program |
+| Streamlit | The dashboard |
+| pandas | Reading and filtering the tables |
+| SQLite (built into Python) | Saved reviews, accounts and the activity log |
+| pytest | Automated tests |
+
 ## Install and run
 
 You need Python 3.10 or newer. Install once while online. The app then runs offline.
@@ -28,6 +38,13 @@ streamlit run app.py
 ```
 
 macOS: use `python3 -m venv .venv` and `source .venv/bin/activate`.
+
+If PowerShell refuses to run the activate script, skip it and run these two commands:
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m streamlit run app.py
+```
 
 The app opens at `http://localhost:8501`.
 
