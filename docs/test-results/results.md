@@ -2,7 +2,7 @@
 
 Owner: Abdelrahman Ahab
 Date: 14 December 2026
-App version (commit): 2d2d775
+App version (commit): 2d2d775 for the first full run. Later runs are noted below the table.
 
 Default setup unless a test says otherwise: `dns_log_sample.csv`, `indicators.csv`, no allowlist, Match subdomains of indicators on, 5 queries, 1 minute.
 
@@ -54,6 +54,9 @@ again on commit 2649e1d and passed.
 A later change (commit 7f267fe) only shortens long lists of row numbers on screen. The automated tests and
 the Windows and macOS check were run again on it and passed.
 
+The next change (commit 4e63740) rejects indicators with no dot, such as `test`. The automated tests and
+the Windows and macOS check were run again on it and passed.
+
 ## Quality checks
 
 | Check | What happened | Pass / Fail |
@@ -66,7 +69,7 @@ the Windows and macOS check were run again on it and passed.
 
 ## Windows and macOS
 
-The **Windows and macOS check** (run 4, commit 7f267fe, 14 December 2026) passed on both systems:
+The **Windows and macOS check** (run 5, commit 4e63740, 14 December 2026) passed on both systems:
 
 - the automated tests;
 - a start of the app that signed in, loaded the sample files and found the same 3 findings.
