@@ -67,6 +67,8 @@ Passwords are stored as salted PBKDF2 hashes in `reviews.db`, which is not uploa
 4. Choose a status, write a note and press **Save review**.
 5. Download the findings (CSV) or the summary.
 
+In the sidebar you can also switch subdomain matching off and change the limits and the time window.
+
 Sample files are in `data/`. All of them are made up.
 
 ## Input files
@@ -99,6 +101,20 @@ Broken rows are skipped and listed with their line number.
 The allowlist hides only the last two rules. It never hides an indicator match.
 
 The full rules, with examples, are in [the design page](docs/plan/design.md#detection-rules).
+
+## Our additions
+
+The brief asks for matching, one frequency check, review and export. We added these:
+
+| Addition | Why it helps | By | Checked by |
+|---|---|---|---|
+| Many subdomains rule | Finds new names that a repeat count misses, as in DNS tunnelling | Feras | Test 14, `test_subdomains.py` |
+| Sign-in, two roles and an activity log | Shows who reviewed and exported what | Adam | Tests 18 and 20, `test_users.py` |
+| High, Medium and Low priority | The most urgent findings come first | Adam | Test 15, `test_matching.py` |
+| Trusted domain list (allowlist) | Fewer false alarms, without hiding listed domains | Adam | Test 11, `test_matching.py` |
+| Query charts | Shows bursts at a glance | Adam | Test 13 |
+| Indicators written like `bad[.]test` | Lists can be shared without clickable domains | Abdelrahman | Test 17, `test_cleaning.py` |
+| Safe CSV and summary | No spreadsheet formulas and no clickable domains | Aly | Test 16, `test_export.py` |
 
 ## Safety
 
