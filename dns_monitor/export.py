@@ -1,4 +1,6 @@
 """Safe CSV export (formula-injection mitigation) and defanged Markdown summary reports."""
+import re
+
 from dns_monitor.matching import PRIORITY_BY_METHOD
 
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -10,6 +12,19 @@ def safe_cell(value):
     if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
         return f"'{value}"
     return value
+
+
+def defang_text(value):
+    """Defang URLs and domain-like dots so text can never render as a clickable link."""
+    if value is None:
+        return ""
+    text = str(value).strip()
+    if not text:
+        return ""
+    text = re.sub(r"(?i)https://", "hxxps://", text)
+    text = re.sub(r"(?i)http://", "hxxp://", text)
+    text = re.sub(r"(?<!\[)\.(?!\])", "[.]", text)
+    return text.replace("|", "\\|")
 
 
 def to_csv(findings):
@@ -26,7 +41,7 @@ def _format_counts(series):
 
 
 def summary_report(findings):
-    """Build a Markdown summary report with defanged domains and review disclaimer."""
+    """Build a Markdown summary report with defanged domains/sources and review disclaimer."""
     lines = [
         "# DNS Threat Indicator Monitoring Summary",
         "",
@@ -45,6 +60,9 @@ def summary_report(findings):
             if "priority" in findings.columns
             else findings["method"].map(PRIORITY_BY_METHOD).fillna("Low")
         )
+        include_source = "source" in findings.columns
+        include_confidence = "confidence" in findings.columns
+        include_xai = "xai_path" in findings.columns
 
         lines.append("## Counts by Method")
         lines.extend(_format_counts(findings["method"]))
@@ -60,17 +78,37 @@ def summary_report(findings):
 
         lines.append("## Findings")
         lines.append("")
-        lines.append("| priority | method | client | domain | count | status |")
-        lines.append("| --- | --- | --- | --- | --- | --- |")
+
+        headers = ["priority", "method", "client", "domain", "count", "status"]
+        if include_source:
+            headers.append("source")
+        if include_confidence:
+            headers.append("confidence")
+        if include_xai:
+            headers.append("xai_path")
+
+        lines.append("| " + " | ".join(headers) + " |")
+        lines.append("| " + " | ".join("---" for _ in headers) + " |")
 
         for idx, (_, row) in enumerate(findings.iterrows()):
-            defanged = str(row["domain"]).replace(".", "[.]")
+            defanged_domain = defang_text(row["domain"])
             priority = priorities.iloc[idx]
             status = statuses.iloc[idx]
-            lines.append(
-                f"| {priority} | {row['method']} | {row['client_ip']} | "
-                f"{defanged} | {row['count']} | {status} |"
-            )
+            cells = [
+                str(priority),
+                str(row["method"]),
+                str(row["client_ip"]),
+                defanged_domain,
+                str(row["count"]),
+                str(status),
+            ]
+            if include_source:
+                cells.append(defang_text(row["source"]))
+            if include_confidence:
+                cells.append(str(row["confidence"]))
+            if include_xai:
+                cells.append(defang_text(row["xai_path"]))
+            lines.append("| " + " | ".join(cells) + " |")
         lines.append("")
 
     lines.append(DISCLAIMER)

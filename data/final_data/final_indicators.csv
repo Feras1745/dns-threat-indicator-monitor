@@ -1,0 +1,17 @@
+indicator,description,source,confidence,severity,date
+shadow-c2.test,Known command-and-control relay (intentional allowlist conflict demo),Offline ThreatFox Feed,High,High,2026-12-10
+dropper-hub.test,Malware payload staging server,Offline URLhaus Feed,High,High,2026-12-12
+phish-kit.test,Credential harvesting phishing infrastructure,Offline OpenPhish Feed,High,High,2026-12-11
+botnet-panel.test,Botnet controller check-in domain,SOC Internal Honeypot,High,High,2026-12-09
+ransom-gate.test,Ransomware key-exchange endpoint,Offline CISA Advisory Sim,High,High,2026-12-14
+stealer-drop.test,Info-stealer exfiltration collector,Offline ThreatFox Feed,High,High,2026-12-13
+loader-cdn.test,Suspicious second-stage loader host,Offline AbuseCH Sim,Medium,High,2026-12-08
+proxy-mesh.test,Residential proxy C2 tunnel node,Offline SOC Watchlist,Medium,Medium,2026-12-07
+cryptominer-pool.test,Unauthorized browser miner stratum pool,Community Feed Sim,Medium,Medium,2026-12-06
+fake-update.test,Trojanized software updater domain,Offline URLhaus Feed,High,High,2026-12-12
+dga-seed-01.test,Algorithmically generated C2 seed domain,Offline ThreatIntel Sim,Medium,High,2026-12-05
+malvertising-net.test,Malicious redirector network,Community Feed Sim,Low,Medium,2026-12-04
+exfil-relay.test,Suspicious DNS data relay,SOC Internal Honeypot,High,High,2026-12-14
+cobalt-sim.test,Simulated beacon C2 profile domain,Red Team Exercise Feed,High,High,2026-12-15
+rogue-vpn.test,Unapproved external tunnel endpoint,Offline SOC Watchlist,Low,Low,2026-12-03
+credential-portal.test,Look-alike corporate SSO phishing host,Offline OpenPhish Feed,High,High,2026-12-13

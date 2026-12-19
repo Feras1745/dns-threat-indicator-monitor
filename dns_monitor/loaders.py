@@ -22,8 +22,28 @@ LOG_COLUMNS = [
     "query_type",
     "response_code",
 ]
-INDICATOR_COLUMNS = ["indicator", "clean_indicator", "description"]
+INDICATOR_COLUMNS = [
+    "indicator",
+    "clean_indicator",
+    "description",
+    "source",
+    "confidence",
+    "severity",
+    "date",
+]
 ERROR_COLUMNS = ["row_no", "reason"]
+TI_LEVEL_MAP = {"high": "High", "medium": "Medium", "low": "Low"}
+
+
+def _normalize_ti_level(raw_value, field_name):
+    """Normalize optional confidence/severity text to High/Medium/Low, defaulting blank to Medium."""
+    text = str(raw_value).strip()
+    if not text:
+        return "Medium", None
+    normalized = TI_LEVEL_MAP.get(text.lower())
+    if normalized is None:
+        return None, f"Invalid {field_name}: '{text}' (expected High, Medium, or Low)"
+    return normalized, None
 
 
 def _read_csv_table(file, required_columns):
@@ -116,9 +136,13 @@ def load_logs(file):
 
 
 def load_indicators(file):
-    """Load and clean threat indicators, returning (indicators_df, errors_df)."""
+    """Load and clean threat indicators with optional TI metadata, returning (indicators_df, errors_df)."""
     table = _read_csv_table(file, ["indicator"])
     has_description = "description" in table.columns
+    has_source = "source" in table.columns
+    has_confidence = "confidence" in table.columns
+    has_severity = "severity" in table.columns
+    has_date = "date" in table.columns
 
     valid_rows = []
     errors = []
@@ -128,6 +152,11 @@ def load_indicators(file):
         row_no = int(index) + 2
         raw_indicator = str(row["indicator"]).strip()
         description = str(row["description"]).strip() if has_description else ""
+        raw_source = str(row["source"]).strip() if has_source else ""
+        source = raw_source or "Local"
+        raw_confidence = row["confidence"] if has_confidence else ""
+        raw_severity = row["severity"] if has_severity else ""
+        ti_date = str(row["date"]).strip() if has_date else ""
 
         cleaned = clean_domain(raw_indicator)
         if cleaned is None:
@@ -138,12 +167,26 @@ def load_indicators(file):
             errors.append({"row_no": row_no, "reason": f"Duplicate indicator: '{cleaned}'"})
             continue
 
+        confidence, conf_err = _normalize_ti_level(raw_confidence, "confidence")
+        if conf_err is not None:
+            errors.append({"row_no": row_no, "reason": conf_err})
+            continue
+
+        severity, sev_err = _normalize_ti_level(raw_severity, "severity")
+        if sev_err is not None:
+            errors.append({"row_no": row_no, "reason": sev_err})
+            continue
+
         seen.add(cleaned)
         valid_rows.append(
             {
                 "indicator": raw_indicator,
                 "clean_indicator": cleaned,
                 "description": description,
+                "source": source,
+                "confidence": confidence,
+                "severity": severity,
+                "date": ti_date,
             }
         )
 

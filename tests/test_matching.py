@@ -6,7 +6,13 @@ import pandas as pd
 from dns_monitor import FINDING_COLUMNS
 from dns_monitor.frequency import detect_frequency
 from dns_monitor.loaders import load_allowlist, load_indicators, load_logs
-from dns_monitor.matching import add_priority, apply_allowlist, match_indicators
+from dns_monitor.matching import (
+    ALLOWLIST_CONFLICT_LABEL,
+    add_priority,
+    apply_allowlist,
+    domain_matches_allowlist,
+    match_indicators,
+)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -126,3 +132,25 @@ def test_add_priority_ordering():
     prioritized = add_priority(findings)
     assert list(prioritized["priority"]) == ["High", "Medium", "Medium", "Low"]
     assert list(prioritized["method"]) == ["exact", "many_subdomains", "suffix", "frequency"]
+
+
+def test_allowlist_conflict_flags_exact_and_suffix_without_hiding():
+    logs, _ = load_logs(DATA_DIR / "dns_log_sample.csv")
+    indicators, _ = load_indicators(DATA_DIR / "indicators.csv")
+    allowlist, _ = load_allowlist(DATA_DIR / "allowlist.csv")  # contains repeat.example & bad.test
+
+    ind_findings = match_indicators(logs, indicators, use_suffix=True)
+    kept, removed = apply_allowlist(ind_findings, allowlist)
+
+    # Exact (bad.test) and suffix (a.bad.test) are NEVER hidden and BOTH flag conflict
+    assert len(removed) == 0
+    assert len(kept) == 2
+    assert list(kept["in_allowlist"]) == [True, True]
+    assert list(kept["allowlist_status"]) == [ALLOWLIST_CONFLICT_LABEL, ALLOWLIST_CONFLICT_LABEL]
+    assert domain_matches_allowlist("sub.bad.test", allowlist) is True
+    assert domain_matches_allowlist("notbad.test", allowlist) is False
+
+    # Without allowlist, no conflict is flagged
+    kept_no_allow, _ = apply_allowlist(ind_findings, set())
+    assert list(kept_no_allow["in_allowlist"]) == [False, False]
+    assert list(kept_no_allow["allowlist_status"]) == ["No", "No"]

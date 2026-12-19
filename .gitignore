@@ -2,3 +2,6 @@
 __pycache__/
 .pytest_cache/
 reviews.db
+data/benchmark/*.csv
+data/generated/
+*.large.csv

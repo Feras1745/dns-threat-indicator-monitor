@@ -1,0 +1,41 @@
+{
+  "before": {
+    "TP": 10,
+    "FP": 16,
+    "TN": 176,
+    "FN": 4,
+    "Accuracy": 0.9029,
+    "Precision": 0.3846,
+    "Recall": 0.7143,
+    "F1": 0.5,
+    "FPR": 0.0833,
+    "FNR": 0.2857,
+    "Detection Rate": 0.7143,
+    "Processing Time (s)": 1.5118,
+    "Peak Memory (MB)": 7.16
+  },
+  "after": {
+    "TP": 14,
+    "FP": 0,
+    "TN": 192,
+    "FN": 0,
+    "Accuracy": 1.0,
+    "Precision": 1.0,
+    "Recall": 1.0,
+    "F1": 1.0,
+    "FPR": 0.0,
+    "FNR": 0.0,
+    "Detection Rate": 1.0,
+    "Processing Time (s)": 2.2426,
+    "Peak Memory (MB)": 7.15
+  },
+  "metadata": {
+    "total_dns_rows": 56614,
+    "train_devices": 28,
+    "test_devices": 12,
+    "train_entities": 481,
+    "test_entities": 206,
+    "split_method": "device_level_client_ip_70_30",
+    "model": "Pure-Python CART Decision Tree (Gini, max_depth=4) + CV Beaconing + Threat Intel"
+  }
+}

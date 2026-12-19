@@ -3,7 +3,17 @@ from datetime import datetime
 import pandas as pd
 import pytest
 
-from app import FINDINGS_TABLE_COLUMNS, TOUR_STEPS, format_audited_note, style_findings_table
+from app import (
+    FINDINGS_TABLE_COLUMNS,
+    TOUR_STEPS,
+    attach_threat_intel,
+    build_xai_steps,
+    format_audited_note,
+    load_evaluation_table,
+    render_xai_svg,
+    style_findings_table,
+    translate_finding_for_soc,
+)
 from dns_monitor import FINDING_COLUMNS
 from dns_monitor.export import to_csv
 from dns_monitor.reviews import (
@@ -198,4 +208,107 @@ def test_triage_styling_audited_note_and_tour():
     )
     html = style_findings_table(table).to_html()
     assert "#5c1a1a" in html
+    assert "<a " not in html
+
+
+def test_attach_threat_intel_xai_svg_and_eval_loader(tmp_path):
+    findings = make_findings()
+    findings["priority"] = "High"
+    indicators = pd.DataFrame(
+        [
+            {
+                "indicator": "bad.test",
+                "clean_indicator": "bad.test",
+                "description": "Test C2",
+                "source": "https://urlhaus.abuse.ch",
+                "confidence": "High",
+                "severity": "High",
+                "date": "2026-12-19",
+            }
+        ]
+    )
+    enriched = attach_threat_intel(findings, indicators)
+    assert enriched.loc[0, "source"] == "hxxps://urlhaus[.]abuse[.]ch"
+    assert enriched.loc[0, "confidence"] == "High"
+    assert enriched.loc[0, "severity"] == "High"
+    assert enriched.loc[0, "date"] == "2026-12-19"
+
+    # Deterministic fallback XAI path + inline SVG safety
+    steps = build_xai_steps(enriched.iloc[0])
+    assert len(steps) == 4
+    svg_html = render_xai_svg(enriched.iloc[0], steps)
+    assert "<svg " in svg_html
+    assert "http://" not in svg_html
+    assert "https://" not in svg_html
+    assert "<a " not in svg_html
+
+    # Explicit xai_path from future decision_tree.py
+    custom_steps = build_xai_steps({"xai_path": "entropy > 3.8 -> nxdomain_ratio > 0.7 -> High"})
+    assert len(custom_steps) == 3
+
+    # Live Performance & Evaluation loader (missing vs valid JSON)
+    missing_df, missing_err = load_evaluation_table(tmp_path / "missing_eval.json")
+    assert missing_df is None
+    assert missing_err is None
+
+    eval_file = tmp_path / "eval_results.json"
+    eval_file.write_text(
+        '{"before": {"F1": 0.71, "FPR": 0.12}, "after": {"F1": 0.91, "FPR": 0.03}}',
+        encoding="utf-8",
+    )
+    eval_df, eval_err = load_evaluation_table(eval_file)
+    assert eval_err is None
+    assert list(eval_df.columns) == ["Metric", "Before", "After"]
+    assert list(eval_df["Metric"]) == ["F1", "FPR"]
+
+
+def test_plain_english_translator_and_allowlist_conflict_styling():
+    beacon_brief = translate_finding_for_soc(
+        {
+            "method": "beaconing",
+            "client_ip": "192.0.2.22",
+            "domain": "heartbeat-sync.test",
+            "count": 14,
+            "response_code": "NOERROR",
+        },
+        feature_row={"inter_arrival_cv": 0.04, "nxdomain_ratio": 0.0},
+    )
+    assert "96% robotic" in beacon_brief["why_flagged"]
+    assert "heartbeat-sync[.]test" in beacon_brief["what_happened"]
+    assert "wristwatch" in beacon_brief["how_attack_works"]
+
+    conflict_brief = translate_finding_for_soc(
+        {
+            "method": "exact",
+            "client_ip": "192.0.2.15",
+            "domain": "shadow-c2.test",
+            "indicator": "shadow-c2.test",
+            "count": 1,
+            "response_code": "NXDOMAIN",
+            "source": "Offline ThreatFox Feed",
+            "confidence": "High",
+            "in_allowlist": True,
+        }
+    )
+    assert "poisoned" in conflict_brief["next_steps"]
+
+    table = pd.DataFrame(
+        [
+            {
+                "priority": "High",
+                "method": "exact",
+                "client_ip": "192.0.2.15",
+                "domain": "shadow-c2.test",
+                "timestamp": pd.Timestamp("2026-12-15 09:52:00"),
+                "indicator": "shadow-c2.test",
+                "count": 1,
+                "row_numbers": "10",
+                "response_code": "NXDOMAIN",
+                "status": "Needs review",
+                "allowlist_status": "⚠️ Conflict: In Allowlist",
+            }
+        ]
+    )
+    html = style_findings_table(table).to_html()
+    assert "#9a3412" in html
     assert "<a " not in html

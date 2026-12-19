@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from dns_monitor.loaders import LOG_COLUMNS, load_allowlist, load_indicators, load_logs
+from dns_monitor.loaders import INDICATOR_COLUMNS, LOG_COLUMNS, load_allowlist, load_indicators, load_logs
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -72,3 +72,48 @@ def test_load_allowlist():
     allowed, errors = load_allowlist(bad_allow)
     assert allowed == {"good.example"}
     assert list(errors["row_no"]) == [3]
+
+
+def test_load_indicators_legacy_two_column_defaults():
+    indicators, errors = load_indicators(DATA_DIR / "indicators.csv")
+    assert errors.empty
+    assert list(indicators.columns) == INDICATOR_COLUMNS
+    assert list(indicators["source"]) == ["Local", "Local"]
+    assert list(indicators["confidence"]) == ["Medium", "Medium"]
+    assert list(indicators["severity"]) == ["Medium", "Medium"]
+    assert list(indicators["date"]) == ["", ""]
+
+
+def test_load_indicators_full_six_column_threat_intel():
+    csv_text = (
+        "indicator,description,source,confidence,severity,date\n"
+        "bad[.]test,C2 beacon,URLhaus Feed, high , HIGH ,2026-12-10\n"
+        "phish.example,Credential harvest,OpenPhish,low,medium,2026-12-15\n"
+    )
+    indicators, errors = load_indicators(io.StringIO(csv_text))
+    assert errors.empty
+    assert list(indicators["clean_indicator"]) == ["bad.test", "phish.example"]
+    assert list(indicators["source"]) == ["URLhaus Feed", "OpenPhish"]
+    assert list(indicators["confidence"]) == ["High", "Low"]
+    assert list(indicators["severity"]) == ["High", "Medium"]
+    assert list(indicators["date"]) == ["2026-12-10", "2026-12-15"]
+
+
+def test_load_indicators_partial_optional_and_invalid_ti_levels():
+    csv_text = (
+        "indicator,description,source,confidence,severity,date\n"
+        "valid.example,Partial fields,, , ,2026-12-18\n"
+        "bad-conf.example,Bad confidence,ThreatFox,Critical,High,2026-12-18\n"
+        "bad-sev.example,Bad severity,ThreatFox,High,Extreme,2026-12-18\n"
+    )
+    indicators, errors = load_indicators(io.StringIO(csv_text))
+    assert len(indicators) == 1
+    assert indicators.loc[0, "clean_indicator"] == "valid.example"
+    assert indicators.loc[0, "source"] == "Local"
+    assert indicators.loc[0, "confidence"] == "Medium"
+    assert indicators.loc[0, "severity"] == "Medium"
+    assert indicators.loc[0, "date"] == "2026-12-18"
+
+    assert list(errors["row_no"]) == [3, 4]
+    assert "confidence" in errors.loc[0, "reason"].lower()
+    assert "severity" in errors.loc[1, "reason"].lower()

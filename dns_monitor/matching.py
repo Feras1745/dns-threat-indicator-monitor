@@ -81,12 +81,39 @@ def match_indicators(logs, indicators, use_suffix=True):
     return pd.DataFrame(findings, columns=FINDING_COLUMNS)
 
 
+ALLOWLIST_CONFLICT_LABEL = "⚠️ Conflict: In Allowlist"
+
+
+def domain_matches_allowlist(domain, allowed):
+    """Return True if domain or any dot-boundary parent suffix is in allowed."""
+    if not allowed or not domain:
+        return False
+    clean = str(domain).strip().lower()
+    if clean in allowed:
+        return True
+    labels = clean.split(".")
+    for idx in range(1, len(labels)):
+        if ".".join(labels[idx:]) in allowed:
+            return True
+    return False
+
+
 def apply_allowlist(findings, allowlist):
-    """Remove only frequency and many_subdomains findings whose domain is allowlisted."""
+    """Remove only frequency/many_subdomains in allowlist; flag indicator conflicts on kept rows."""
     allowed = set(allowlist or ())
     removable = findings["method"].isin(["frequency", "many_subdomains"]) & findings["domain"].isin(allowed)
     kept = findings.loc[~removable].reset_index(drop=True)
     removed = findings.loc[removable].reset_index(drop=True)
+
+    if kept.empty:
+        kept["in_allowlist"] = pd.Series(dtype=bool)
+        kept["allowlist_status"] = pd.Series(dtype=str)
+    else:
+        in_allow = [domain_matches_allowlist(dom, allowed) for dom in kept["domain"]]
+        kept["in_allowlist"] = in_allow
+        kept["allowlist_status"] = [
+            ALLOWLIST_CONFLICT_LABEL if flag else "No" for flag in in_allow
+        ]
     return kept, removed
 
 
