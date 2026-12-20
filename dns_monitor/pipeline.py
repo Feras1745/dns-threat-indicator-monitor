@@ -1,0 +1,113 @@
+"""Runs every rule on the loaded files and returns the findings.
+
+The steps are the same each time: find, hide allowlisted noise, add threat intelligence,
+set the priority, add the saved reviews. The dashboard only draws the result, so this part
+can be tested without Streamlit.
+"""
+from functools import lru_cache
+
+import pandas as pd
+
+from dns_monitor import FINDING_COLUMNS
+from dns_monitor.beaconing import DEFAULT_CV_THRESHOLD, DEFAULT_MIN_QUERIES, detect_beaconing
+from dns_monitor.decision_tree import build_default_tree, score_findings_with_tree
+from dns_monitor.frequency import detect_frequency
+from dns_monitor.matching import PRIORITY_BY_METHOD, PRIORITY_ORDER, apply_allowlist, match_indicators
+from dns_monitor.reviews import add_reviews
+from dns_monitor.subdomains import detect_many_subdomains
+
+ENGINE_TREE = "Decision tree"
+ENGINE_RULES = "Fixed rules"
+ENGINES = [ENGINE_TREE, ENGINE_RULES]
+
+# An indicator match is never ranked lower than this, whatever the tree says.
+SAFETY_FLOOR = {"exact": "High", "suffix": "Medium"}
+
+INTEL_COLUMNS = ["source", "confidence", "severity", "date"]
+
+
+@lru_cache(maxsize=1)
+def _default_tree():
+    """Train the tree once. Training is fast, but it should not repeat on every page refresh."""
+    return build_default_tree()
+
+
+def _sort_by_priority(findings):
+    """High first, then Medium, then Low. Findings of the same priority stay in time order."""
+    if findings.empty:
+        return findings.reset_index(drop=True)
+    rank = findings["priority"].map(PRIORITY_ORDER).fillna(len(PRIORITY_ORDER))
+    return (findings.assign(_rank=rank)
+            .sort_values(["_rank", "timestamp"], kind="mergesort")
+            .drop(columns="_rank")
+            .reset_index(drop=True))
+
+
+def attach_threat_intel(findings, indicators):
+    """Add source, confidence, severity and date from the matching indicator.
+
+    Findings that do not come from an indicator (frequency, many_subdomains, beaconing)
+    get empty cells.
+    """
+    result = findings.copy()
+    lookup = indicators.set_index("clean_indicator")[INTEL_COLUMNS].to_dict("index")
+    for column in INTEL_COLUMNS:
+        result[column] = [lookup.get(name, {}).get(column, "") for name in result["indicator"]]
+    return result
+
+
+def apply_safety_floor(findings):
+    """Raise an indicator match that the tree ranked too low. Never lowers a priority.
+
+    The reason is added to the explanation path, so the analyst can see why it was raised.
+    """
+    result = findings.copy()
+    for method, floor in SAFETY_FLOOR.items():
+        too_low = (result["method"] == method) & (
+            result["priority"].map(PRIORITY_ORDER) > PRIORITY_ORDER[floor])
+        result.loc[too_low, "xai_path"] = (
+            result.loc[too_low, "xai_path"]
+            + f" | Safety rule: a {method} indicator match is never below {floor}.")
+        result.loc[too_low, "priority"] = floor
+    return _sort_by_priority(result)
+
+
+def set_priority(findings, logs, indicators, engine=ENGINE_TREE):
+    """Add priority, xai_path, xai_nodes and counterfactual with the chosen engine."""
+    if engine == ENGINE_RULES:
+        result = findings.copy()
+        result["priority"] = result["method"].map(PRIORITY_BY_METHOD).fillna("Low")
+        result["xai_path"] = [f"Fixed rule: a {method} finding is {priority}."
+                              for method, priority in zip(result["method"], result["priority"])]
+        result["xai_nodes"] = [[] for _ in range(len(result))]
+        result["counterfactual"] = ""
+        ordered = ["priority"] + [column for column in result.columns if column != "priority"]
+        return _sort_by_priority(result[ordered])
+
+    if engine != ENGINE_TREE:
+        raise ValueError(f"Unknown priority engine '{engine}'.")
+    scored = score_findings_with_tree(findings, logs, indicators=indicators, tree=_default_tree())
+    return apply_safety_floor(scored)
+
+
+def find_everything(logs, indicators, allowlist, settings, db_path="reviews.db"):
+    """Run all the rules and return (findings, removed by the allowlist).
+
+    settings keys: use_suffix, repeats, subdomains, minutes. Optional keys:
+    engine (default decision tree), cv_limit (default 0.25), db_path for the reviews.
+    """
+    results = [
+        match_indicators(logs, indicators, use_suffix=settings["use_suffix"]),
+        detect_frequency(logs, threshold=settings["repeats"], window_minutes=settings["minutes"]),
+        detect_many_subdomains(logs, threshold=settings["subdomains"],
+                               window_minutes=settings["minutes"]),
+        detect_beaconing(logs, min_queries=DEFAULT_MIN_QUERIES,
+                         cv_threshold=settings.get("cv_limit", DEFAULT_CV_THRESHOLD)),
+    ]
+    results = [table for table in results if not table.empty]
+    combined = pd.concat(results, ignore_index=True) if results else pd.DataFrame(columns=FINDING_COLUMNS)
+
+    kept, removed = apply_allowlist(combined, allowlist)
+    enriched = attach_threat_intel(kept, indicators)
+    scored = set_priority(enriched, logs, indicators, settings.get("engine", ENGINE_TREE))
+    return add_reviews(scored, db_path=db_path), removed

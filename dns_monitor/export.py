@@ -1,4 +1,6 @@
 """Safe CSV export (formula-injection mitigation) and defanged Markdown summary reports."""
+import re
+
 from dns_monitor.matching import PRIORITY_BY_METHOD
 
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -12,9 +14,27 @@ def safe_cell(value):
     return value
 
 
+def defang_text(value):
+    """Make text from a file safe to print in a Markdown table.
+
+    Web addresses and dots are broken up so nothing can turn into a clickable link,
+    and the table separator is escaped so a value cannot break the table.
+    """
+    text = " ".join(str(value).split())
+    text = re.sub(r"(?i)https://", "hxxps://", text)
+    text = re.sub(r"(?i)http://", "hxxp://", text)
+    return text.replace(".", "[.]").replace("|", "\\|")
+
+
+def plain_text(value):
+    """Keep one line of text and escape the table separator. Dots stay as they are."""
+    return " ".join(str(value).split()).replace("|", "\\|")
+
+
 def to_csv(findings):
     """Return CSV text for findings with formula-like string cells neutralized."""
-    table = findings.copy()
+    # xai_nodes is a list of steps for the screen. It does not fit in one CSV cell.
+    table = findings.drop(columns=["xai_nodes"], errors="ignore")
     for col in table.columns:
         table[col] = table[col].map(safe_cell)
     return table.to_csv(index=False)
@@ -60,17 +80,19 @@ def summary_report(findings):
 
         lines.append("## Findings")
         lines.append("")
-        lines.append("| priority | method | client | domain | count | status |")
-        lines.append("| --- | --- | --- | --- | --- | --- |")
+        # Extra columns appear only when the findings have them (threat intelligence and the reason).
+        extra = [(name, defang_text if name == "source" else plain_text)
+                 for name in ("source", "confidence", "xai_path") if name in findings.columns]
+        headers = ["priority", "method", "client", "domain", "count", "status"]
+        headers += ["reason" if name == "xai_path" else name for name, _ in extra]
+        lines.append("| " + " | ".join(headers) + " |")
+        lines.append("| " + " | ".join("---" for _ in headers) + " |")
 
         for idx, (_, row) in enumerate(findings.iterrows()):
-            defanged = str(row["domain"]).replace(".", "[.]")
-            priority = priorities.iloc[idx]
-            status = statuses.iloc[idx]
-            lines.append(
-                f"| {priority} | {row['method']} | {row['client_ip']} | "
-                f"{defanged} | {row['count']} | {status} |"
-            )
+            cells = [priorities.iloc[idx], row["method"], row["client_ip"],
+                     defang_text(row["domain"]), row["count"], statuses.iloc[idx]]
+            cells += [clean(row[name]) for name, clean in extra]
+            lines.append("| " + " | ".join(str(cell) for cell in cells) + " |")
         lines.append("")
 
     lines.append(DISCLAIMER)

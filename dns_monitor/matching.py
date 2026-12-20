@@ -7,6 +7,7 @@ PRIORITY_BY_METHOD = {
     "exact": "High",
     "suffix": "Medium",
     "many_subdomains": "Medium",
+    "beaconing": "Medium",
     "frequency": "Low",
 }
 PRIORITY_ORDER = {"High": 0, "Medium": 1, "Low": 2}

@@ -11,7 +11,11 @@ from dns_monitor.cleaning import clean_domain
 LOG_REQUIRED_COLUMNS = ["timestamp", "client_ip", "queried_domain", "query_type", "response_code"]
 LOG_COLUMNS = ["row_no", "timestamp", "client_ip", "queried_domain", "clean_domain",
                "query_type", "response_code"]
-INDICATOR_COLUMNS = ["indicator", "clean_indicator", "description"]
+INDICATOR_COLUMNS = ["indicator", "clean_indicator", "description",
+                     "source", "confidence", "severity", "date"]
+# Threat-intelligence levels. A blank cell means "Medium" so old 2-column files still work.
+INTEL_LEVELS = {"high": "High", "medium": "Medium", "low": "Low"}
+DEFAULT_SOURCE = "unknown"
 ERROR_COLUMNS = ["row_no", "reason"]
 FIRST_YEAR, LAST_YEAR = 1970, 2100
 
@@ -116,26 +120,66 @@ def load_logs(file):
     return logs, _errors_table(errors)
 
 
+def _intel_problem(row):
+    """Check the optional threat-intelligence cells of one indicator row.
+
+    Return (source, confidence, severity, date, problem). The problem is None when all is fine.
+    """
+    values = {}
+    for name in ("confidence", "severity"):
+        text = row.get(name, "")
+        if not text:
+            values[name] = "Medium"
+        elif text.lower() in INTEL_LEVELS:
+            values[name] = INTEL_LEVELS[text.lower()]
+        else:
+            return None, None, None, None, f"Invalid {name}: '{text}' (use High, Medium or Low)"
+
+    date = row.get("date", "")
+    if date:
+        try:
+            datetime.strptime(date, "%Y-%m-%d")
+        except ValueError:
+            return None, None, None, None, f"Invalid date: '{date}' (use YYYY-MM-DD)"
+
+    source = row.get("source", "") or DEFAULT_SOURCE
+    return source, values["confidence"], values["severity"], date, None
+
+
 def load_indicators(file):
-    """Return (indicators, errors). At least one valid indicator is needed."""
+    """Return (indicators, errors). At least one valid indicator is needed.
+
+    Only the "indicator" column is required. The optional columns description, source,
+    confidence, severity and date are checked when they are present.
+    """
     rows, errors = _read_rows(file, ["indicator"])
     valid, seen = [], set()
     for row_no, row in rows:
         cleaned = clean_domain(row["indicator"])
         if cleaned is None:
             errors.append({"row_no": row_no, "reason": f"Invalid indicator: '{row['indicator']}'"})
-        elif "." not in cleaned:
+            continue
+        if "." not in cleaned:
             # One part such as "test" would match every domain that ends in it.
             errors.append({"row_no": row_no, "reason": f"Indicator needs a dot: '{row['indicator']}'"})
-        elif cleaned in seen:
+            continue
+        if cleaned in seen:
             errors.append({"row_no": row_no, "reason": f"Duplicate indicator: '{cleaned}'"})
-        else:
-            seen.add(cleaned)
-            valid.append({
-                "indicator": row["indicator"],
-                "clean_indicator": cleaned,
-                "description": row.get("description", ""),
-            })
+            continue
+        source, confidence, severity, date, problem = _intel_problem(row)
+        if problem:
+            errors.append({"row_no": row_no, "reason": problem})
+            continue
+        seen.add(cleaned)
+        valid.append({
+            "indicator": row["indicator"],
+            "clean_indicator": cleaned,
+            "description": row.get("description", ""),
+            "source": source,
+            "confidence": confidence,
+            "severity": severity,
+            "date": date,
+        })
     if not valid:
         raise ValueError("The indicator file contains no valid indicators.")
     return pd.DataFrame(valid, columns=INDICATOR_COLUMNS), _errors_table(errors)
