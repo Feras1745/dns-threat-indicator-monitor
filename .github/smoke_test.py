@@ -56,7 +56,7 @@ def check_app():
         page.screenshot(path=SCREENSHOT)
         browser.close()
 
-    expected = [("exact", "bad.test"), ("suffix", "a.bad.test"), ("frequency", "repeat.example")]
+    expected = [("exact", "bad.test"), ("suffix", "a.bad.test"), ("frequency", "repeat.example"), ("beaconing", "repeat.example"), ("beaconing", "slow.example")]
     if found != expected or errors:
         raise SystemExit(f"Wrong result. Findings: {found}. Errors on the page: {errors}.")
     print("App check passed:", found)
