@@ -2,19 +2,19 @@
 import pandas as pd
 import streamlit as st
 
-from dns_monitor import FINDING_COLUMNS, users
+from dns_monitor import users
+from dns_monitor.charts import busiest_clients, queries_per_device, response_code_counts
 from dns_monitor.export import summary_report, to_csv
-from dns_monitor.frequency import detect_frequency
 from dns_monitor.loaders import load_allowlist, load_indicators, load_logs
-from dns_monitor.matching import add_priority, apply_allowlist, find_domain_match, match_indicators
-from dns_monitor.reviews import STATUSES, add_reviews, save_review
-from dns_monitor.subdomains import detect_many_subdomains
+from dns_monitor.matching import find_domain_match
+from dns_monitor.pipeline import ENGINES, find_everything
+from dns_monitor.reviews import STATUSES, save_review
 
 FINDINGS_TABLE_COLUMNS = [
     "priority", "method", "client_ip", "domain", "timestamp",
-    "indicator", "count", "row_numbers", "response_code", "status",
+    "indicator", "source", "confidence", "count", "row_numbers", "response_code", "status",
 ]
-METHODS = ["exact", "suffix", "frequency", "many_subdomains"]
+METHODS = ["exact", "suffix", "frequency", "many_subdomains", "beaconing"]
 MAX_COLOURED_ROWS = 2000
 
 COUNT_HELP = {
@@ -24,6 +24,7 @@ COUNT_HELP = {
     "Suffix": "The domain is under a listed domain.",
     "Frequency": "The same domain asked many times in a short time.",
     "Many subdomains": "Many different names under one parent in a short time.",
+    "Beaconing": "A domain asked at very regular times, like a machine on a timer.",
     "Removed by allowlist": "Counting findings hidden by the allowlist.",
 }
 
@@ -132,6 +133,14 @@ def sidebar():
                                            help="Different names under one parent domain.")),
         "minutes": int(bar.number_input("Time window (minutes)", min_value=1, value=1,
                                         help="Used by the two counting rules.")),
+        "cv_limit": float(bar.number_input(
+            "Beaconing: regularity limit (CV)", min_value=0.0, value=0.25, step=0.05,
+            help="CV is the spread of the gaps between queries, divided by their average. "
+                 "A low CV means very regular timing. A domain is flagged at or below this limit.")),
+        "engine": bar.selectbox(
+            "Priority method", ENGINES,
+            help="Decision tree: the tree sets the priority and shows its steps. "
+                 "Fixed rules: the old fixed list (exact High, suffix Medium, and so on)."),
     }
 
 
@@ -161,36 +170,26 @@ def show_help():
             "| exact | High | The domain is on the indicator list |\n"
             "| suffix | Medium | The domain is under a listed domain |\n"
             "| many_subdomains | Medium | Many different names under one parent in a short time |\n"
+            "| beaconing | Medium | One domain asked at very regular times (low CV) |\n"
             "| frequency | Low | The same domain asked many times in a short time |\n\n"
+            "The priority column in this table is the starting point for the fixed rules. "
+            "With the decision tree, the tree sets the priority and shows each step it took. "
+            "An indicator match is never ranked below its fixed priority.\n\n"
             "The allowlist hides only the two counting rules. It never hides an indicator match. "
             "A finding is a warning to check, not proof of compromise."
         )
 
 
 # ---------------------------------------------------------------- dashboard
-def find_everything(logs, indicators, allowlist, settings):
-    """Run all the rules and return (findings, removed by allowlist)."""
-    results = [
-        match_indicators(logs, indicators, use_suffix=settings["use_suffix"]),
-        detect_frequency(logs, threshold=settings["repeats"], window_minutes=settings["minutes"]),
-        detect_many_subdomains(logs, threshold=settings["subdomains"],
-                               window_minutes=settings["minutes"]),
-    ]
-    results = [table for table in results if not table.empty]
-    combined = pd.concat(results, ignore_index=True) if results else pd.DataFrame(columns=FINDING_COLUMNS)
-    kept, removed = apply_allowlist(combined, allowlist)
-    return add_reviews(add_priority(kept)), removed
-
-
 def show_counts(logs, errors, findings, removed):
     file_counts = {"Valid rows": len(logs), "Rejected rows": len(errors),
                    "Removed by allowlist": len(removed)}
     rule_counts = {label: int((findings["method"] == method).sum()) for label, method
-                   in zip(["Exact", "Suffix", "Frequency", "Many subdomains"], METHODS)}
+                   in zip(["Exact", "Suffix", "Frequency", "Many subdomains", "Beaconing"], METHODS)}
 
     # Two rows of cards, so the names are never cut off.
     for counts in (file_counts, rule_counts):
-        for column, (label, number) in zip(st.columns(4), counts.items()):
+        for column, (label, number) in zip(st.columns(len(counts) if len(counts) > 4 else 4), counts.items()):
             column.metric(label, number, help=COUNT_HELP[label])
 
     if not errors.empty:
@@ -233,6 +232,23 @@ def show_downloads(shown):
                           on_click=log, args=("EXPORT_SUMMARY", "summary.md", count))
 
 
+def show_why(finding):
+    """Explain the priority: the tree steps, a what-if hint and the threat intelligence."""
+    with st.expander("Why this priority?", expanded=True):
+        st.write(finding["xai_path"])
+        steps = pd.DataFrame(finding["xai_nodes"])
+        if not steps.empty:
+            st.dataframe(steps[["node", "decision", "alt_branch"]], hide_index=True,
+                         column_config={"node": "Step", "decision": "This finding",
+                                        "alt_branch": "Other branch"})
+        if finding["counterfactual"]:
+            st.caption(finding["counterfactual"])
+        if finding["source"]:
+            st.write(f"Threat intelligence: source **{finding['source']}**, "
+                     f"confidence **{finding['confidence']}**, severity **{finding['severity']}**"
+                     + (f", dated {finding['date']}." if finding["date"] else "."))
+
+
 def review_finding(shown, logs):
     st.subheader("Review a finding")
     rows = {row["finding_id"]: row for _, row in shown.iterrows()}
@@ -250,6 +266,7 @@ def review_finding(shown, logs):
     log_once("viewed", chosen, "VIEW_FINDING", finding["method"])
 
     st.text(finding["explanation"])
+    show_why(finding)
     line_numbers = [int(number) for number in finding["row_numbers"].split(";")]
     st.dataframe(logs[logs["row_no"].isin(line_numbers)], hide_index=True)
 
@@ -273,6 +290,19 @@ def show_charts(logs, indicators, use_suffix):
     domain = st.selectbox("Domain", top["domain"])
     times = logs.loc[logs["clean_domain"] == domain, "timestamp"]
     st.bar_chart(times.dt.strftime("%Y-%m-%d %H:%M").value_counts().sort_index())
+
+    st.subheader("Queries per Device")
+    devices = st.multiselect("Devices (empty means all)", sorted(logs["client_ip"].unique()),
+                             default=busiest_clients(logs),
+                             help="Starts with the 3 busiest devices. Add or remove devices to compare.")
+    timeline = queries_per_device(logs, devices)
+    if timeline.empty:
+        st.info("No queries for these devices.")
+    else:
+        st.line_chart(timeline)
+
+    st.subheader("Response Codes")
+    st.bar_chart(response_code_counts(logs), x="response_code", y="queries", sort="-queries")
 
     st.subheader("All Valid Log Rows")
     names = dict.fromkeys(indicators["clean_indicator"], "")
@@ -331,7 +361,8 @@ def dashboard(settings):
         else:
             # A fixed width keeps a long list of rows from pushing the other columns away.
             st.dataframe(style_findings(shown[FINDINGS_TABLE_COLUMNS]), hide_index=True,
-                         column_config={"row_numbers": st.column_config.TextColumn(width=110)})
+                         column_config={"row_numbers": st.column_config.TextColumn(width=110),
+                                        "source": st.column_config.TextColumn(width=170)})
             show_downloads(shown)
             review_finding(shown, logs)
 
