@@ -41,9 +41,3 @@ is described in the four personal notes in this folder.
 - Run the manual tests again on the current app (tests 1 to 20 and the new 21 to 25) and replace the old
   screenshots and the backup video.
 - Run the Windows and macOS check for this branch.
-
-## AI help
-
-An AI assistant (Claude) helped to write code, tests and documents for version 2, under the direction of
-the team leader. The team checked the results and is responsible for them. Tell the doctors in the report
-how the assistant was used, as the course rules ask.
