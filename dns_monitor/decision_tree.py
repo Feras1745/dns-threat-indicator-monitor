@@ -290,6 +290,62 @@ class CARTDecisionTree:
             "counterfactual": counterfactual,
         }
 
+    def to_dict(self):
+        """Return the fitted tree as plain dicts and lists, so it can be saved as JSON."""
+        if self.root is None:
+            raise RuntimeError("Decision tree must be fitted before it can be saved.")
+
+        def node_to_dict(node):
+            result = {"prediction": node.prediction, "counts": node.counts, "gini": node.gini}
+            if not node.is_leaf:
+                result.update({"feature": node.feature, "threshold": node.threshold,
+                               "left": node_to_dict(node.left), "right": node_to_dict(node.right)})
+            return result
+
+        return {"max_depth": self.max_depth, "min_samples_split": self.min_samples_split,
+                "feature_names": self.feature_names, "root": node_to_dict(self.root)}
+
+    @classmethod
+    def from_dict(cls, data):
+        """Rebuild a tree from the output of to_dict()."""
+        tree = cls(max_depth=data["max_depth"], min_samples_split=data["min_samples_split"],
+                   feature_names=data["feature_names"])
+
+        def node_from_dict(item):
+            kwargs = {"prediction": item["prediction"], "counts": item["counts"], "gini": item["gini"]}
+            if "feature" in item:
+                kwargs.update(feature=item["feature"], threshold=item["threshold"],
+                              left=node_from_dict(item["left"]), right=node_from_dict(item["right"]))
+            return _TreeNode(**kwargs)
+
+        tree.root = node_from_dict(data["root"])
+        return tree
+
+    def feature_importance(self):
+        """Return {feature: share} showing how much each signal helped, as shares adding up to 1.
+
+        For every split, the drop in Gini (weighted by how many training rows reached it)
+        is credited to the feature that made the split.
+        """
+        if self.root is None:
+            raise RuntimeError("Decision tree must be fitted before importance can be measured.")
+        credit = {name: 0.0 for name in self.feature_names}
+
+        def visit(node):
+            if node.is_leaf:
+                return
+            size = sum(node.counts.values())
+            left_size = sum(node.left.counts.values())
+            right_size = sum(node.right.counts.values())
+            drop = size * node.gini - left_size * node.left.gini - right_size * node.right.gini
+            credit[node.feature] += max(drop, 0.0)
+            visit(node.left)
+            visit(node.right)
+
+        visit(self.root)
+        total = sum(credit.values())
+        return {name: (value / total if total else 0.0) for name, value in credit.items()}
+
     def predict(self, X):
         """Predict priority labels for a DataFrame or list of feature dicts."""
         if self.root is None:
@@ -299,39 +355,6 @@ class CARTDecisionTree:
         else:
             records = list(X)
         return [self._predict_class_from_dict(row) for row in records]
-
-
-def build_default_tree():
-    """Train a deterministic reference CART tree covering core offline DNS triage patterns."""
-    samples = [
-        # Exact indicator matches -> High (High/Medium confidence) or Medium (Low confidence)
-        ({"exact_match": 1, "suffix_match": 0, "repeated_count": 1, "distinct_subdomains": 0, "inter_arrival_cv": 1.0, "indicator_confidence": 3, "nxdomain_ratio": 1.0}, "High"),
-        ({"exact_match": 1, "suffix_match": 0, "repeated_count": 2, "distinct_subdomains": 0, "inter_arrival_cv": 0.9, "indicator_confidence": 2, "nxdomain_ratio": 0.5}, "High"),
-        ({"exact_match": 1, "suffix_match": 0, "repeated_count": 1, "distinct_subdomains": 0, "inter_arrival_cv": 1.0, "indicator_confidence": 2, "nxdomain_ratio": 0.0}, "High"),
-        ({"exact_match": 1, "suffix_match": 0, "repeated_count": 1, "distinct_subdomains": 0, "inter_arrival_cv": 1.0, "indicator_confidence": 1, "nxdomain_ratio": 0.0}, "Medium"),
-        ({"exact_match": 1, "suffix_match": 0, "repeated_count": 1, "distinct_subdomains": 0, "inter_arrival_cv": 1.0, "indicator_confidence": 1, "nxdomain_ratio": 1.0}, "Medium"),
-        # Suffix indicator matches -> High if High confidence, else Medium
-        ({"exact_match": 0, "suffix_match": 1, "repeated_count": 1, "distinct_subdomains": 1, "inter_arrival_cv": 1.0, "indicator_confidence": 3, "nxdomain_ratio": 1.0}, "High"),
-        ({"exact_match": 0, "suffix_match": 1, "repeated_count": 1, "distinct_subdomains": 1, "inter_arrival_cv": 1.0, "indicator_confidence": 2, "nxdomain_ratio": 0.5}, "Medium"),
-        ({"exact_match": 0, "suffix_match": 1, "repeated_count": 1, "distinct_subdomains": 1, "inter_arrival_cv": 1.0, "indicator_confidence": 1, "nxdomain_ratio": 0.0}, "Medium"),
-        # DNS tunneling (many distinct subdomains + high NXDOMAIN) -> High
-        ({"exact_match": 0, "suffix_match": 0, "repeated_count": 8, "distinct_subdomains": 8, "inter_arrival_cv": 0.7, "indicator_confidence": 0, "nxdomain_ratio": 0.9}, "High"),
-        ({"exact_match": 0, "suffix_match": 0, "repeated_count": 6, "distinct_subdomains": 6, "inter_arrival_cv": 0.6, "indicator_confidence": 0, "nxdomain_ratio": 0.8}, "High"),
-        # Harmless CDN look-alike (many distinct subdomains, NOERROR) -> Medium / Low
-        ({"exact_match": 0, "suffix_match": 0, "repeated_count": 7, "distinct_subdomains": 7, "inter_arrival_cv": 0.8, "indicator_confidence": 0, "nxdomain_ratio": 0.0}, "Medium"),
-        ({"exact_match": 0, "suffix_match": 0, "repeated_count": 5, "distinct_subdomains": 5, "inter_arrival_cv": 0.9, "indicator_confidence": 0, "nxdomain_ratio": 0.0}, "Medium"),
-        # Robotic C2 beaconing (low CV <= 0.25) -> Medium
-        ({"exact_match": 0, "suffix_match": 0, "repeated_count": 12, "distinct_subdomains": 0, "inter_arrival_cv": 0.05, "indicator_confidence": 0, "nxdomain_ratio": 0.0}, "Medium"),
-        ({"exact_match": 0, "suffix_match": 0, "repeated_count": 8, "distinct_subdomains": 0, "inter_arrival_cv": 0.12, "indicator_confidence": 0, "nxdomain_ratio": 0.1}, "Medium"),
-        # Irregular repeated frequency burst or isolated NXDOMAIN typo -> Low
-        ({"exact_match": 0, "suffix_match": 0, "repeated_count": 6, "distinct_subdomains": 0, "inter_arrival_cv": 0.75, "indicator_confidence": 0, "nxdomain_ratio": 0.0}, "Low"),
-        ({"exact_match": 0, "suffix_match": 0, "repeated_count": 9, "distinct_subdomains": 0, "inter_arrival_cv": 0.95, "indicator_confidence": 0, "nxdomain_ratio": 0.0}, "Low"),
-        ({"exact_match": 0, "suffix_match": 0, "repeated_count": 5, "distinct_subdomains": 1, "inter_arrival_cv": 0.85, "indicator_confidence": 0, "nxdomain_ratio": 0.0}, "Low"),
-        ({"exact_match": 0, "suffix_match": 0, "repeated_count": 2, "distinct_subdomains": 0, "inter_arrival_cv": 1.0, "indicator_confidence": 0, "nxdomain_ratio": 1.0}, "Low"),
-    ]
-    X_train = [item[0] for item in samples]
-    y_train = [item[1] for item in samples]
-    return CARTDecisionTree(max_depth=4, min_samples_split=2).fit(X_train, y_train)
 
 
 def extract_finding_features(findings, logs, indicators=None, cv_map=None):
@@ -404,6 +427,8 @@ def extract_finding_features(findings, logs, indicators=None, cv_map=None):
 
 def score_findings_with_tree(findings, logs, indicators=None, tree=None):
     """Apply CARTDecisionTree to findings, populating priority, xai_path, xai_nodes, counterfactual."""
+    if tree is None:
+        raise ValueError("A trained decision tree is required. Load or train one first.")
     result = findings.copy()
     if result.empty:
         for col in ("priority", "xai_path", "xai_nodes", "counterfactual"):
@@ -411,7 +436,7 @@ def score_findings_with_tree(findings, logs, indicators=None, tree=None):
                 result[col] = pd.Series(dtype=object)
         return result.reset_index(drop=True)
 
-    active_tree = tree if tree is not None else build_default_tree()
+    active_tree = tree
     features_df = extract_finding_features(result, logs, indicators=indicators)
 
     priorities, paths, nodes_list, counterfactuals = [], [], [], []

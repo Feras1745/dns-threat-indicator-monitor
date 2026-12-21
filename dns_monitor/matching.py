@@ -82,10 +82,15 @@ def match_indicators(logs, indicators, use_suffix=True):
     return pd.DataFrame(findings, columns=FINDING_COLUMNS)
 
 
+# The allowlist may hide only the rules that judge behaviour (how often, how many, how regular).
+# It must never hide an indicator match, because a known-bad domain is bad whoever allowlisted it.
+ALLOWLIST_HIDES = ["frequency", "many_subdomains", "beaconing"]
+
+
 def apply_allowlist(findings, allowlist):
-    """Remove only frequency and many_subdomains findings whose domain is allowlisted."""
+    """Remove frequency, many_subdomains and beaconing findings whose domain is allowlisted."""
     allowed = set(allowlist or ())
-    removable = findings["method"].isin(["frequency", "many_subdomains"]) & findings["domain"].isin(allowed)
+    removable = findings["method"].isin(ALLOWLIST_HIDES) & findings["domain"].isin(allowed)
     kept = findings.loc[~removable].reset_index(drop=True)
     removed = findings.loc[removable].reset_index(drop=True)
     return kept, removed

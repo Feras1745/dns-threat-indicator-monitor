@@ -4,13 +4,11 @@ The steps are the same each time: find, hide allowlisted noise, add threat intel
 set the priority, add the saved reviews. The dashboard only draws the result, so this part
 can be tested without Streamlit.
 """
-from functools import lru_cache
-
 import pandas as pd
 
 from dns_monitor import FINDING_COLUMNS
 from dns_monitor.beaconing import DEFAULT_CV_THRESHOLD, DEFAULT_MIN_QUERIES, detect_beaconing
-from dns_monitor.decision_tree import build_default_tree, score_findings_with_tree
+from dns_monitor.decision_tree import score_findings_with_tree
 from dns_monitor.frequency import detect_frequency
 from dns_monitor.matching import PRIORITY_BY_METHOD, PRIORITY_ORDER, apply_allowlist, match_indicators
 from dns_monitor.reviews import add_reviews
@@ -26,10 +24,13 @@ SAFETY_FLOOR = {"exact": "High", "suffix": "Medium"}
 INTEL_COLUMNS = ["source", "confidence", "severity", "date"]
 
 
-@lru_cache(maxsize=1)
 def _default_tree():
-    """Train the tree once. Training is fast, but it should not repeat on every page refresh."""
-    return build_default_tree()
+    """The trained tree the app uses. It is read from data/model/decision_tree.json.
+
+    The import is inside the function because model.py also uses this module.
+    """
+    from dns_monitor.model import load_tree
+    return load_tree()
 
 
 def _sort_by_priority(findings):
@@ -56,6 +57,20 @@ def attach_threat_intel(findings, indicators):
     return result
 
 
+def intel_age_days(indicator_date, logs):
+    """Return how many days old an indicator was on the day of the last query in the log.
+
+    The age is counted from the log, not from today's date, so an old log still gives a
+    fair answer. Returns None when the indicator has no date. A negative number means the
+    indicator was added after the last query. The age is shown to the analyst only. It does
+    not change the priority.
+    """
+    if not indicator_date or logs.empty:
+        return None
+    last_query = logs["timestamp"].max().normalize()
+    return (last_query - pd.Timestamp(indicator_date)).days
+
+
 def apply_safety_floor(findings):
     """Raise an indicator match that the tree ranked too low. Never lowers a priority.
 
@@ -72,8 +87,11 @@ def apply_safety_floor(findings):
     return _sort_by_priority(result)
 
 
-def set_priority(findings, logs, indicators, engine=ENGINE_TREE):
-    """Add priority, xai_path, xai_nodes and counterfactual with the chosen engine."""
+def set_priority(findings, logs, indicators, engine=ENGINE_TREE, tree=None):
+    """Add priority, xai_path, xai_nodes and counterfactual with the chosen engine.
+
+    tree: a trained CARTDecisionTree. If it is None, the saved model is loaded.
+    """
     if engine == ENGINE_RULES:
         result = findings.copy()
         result["priority"] = result["method"].map(PRIORITY_BY_METHOD).fillna("Low")
@@ -86,15 +104,17 @@ def set_priority(findings, logs, indicators, engine=ENGINE_TREE):
 
     if engine != ENGINE_TREE:
         raise ValueError(f"Unknown priority engine '{engine}'.")
-    scored = score_findings_with_tree(findings, logs, indicators=indicators, tree=_default_tree())
+    scored = score_findings_with_tree(findings, logs, indicators=indicators,
+                                      tree=tree if tree is not None else _default_tree())
     return apply_safety_floor(scored)
 
 
-def find_everything(logs, indicators, allowlist, settings, db_path="reviews.db"):
-    """Run all the rules and return (findings, removed by the allowlist).
+def run_rules(logs, indicators, settings):
+    """Run the four detection rules and return all findings, with no allowlist and no priority.
 
-    settings keys: use_suffix, repeats, subdomains, minutes. Optional keys:
-    engine (default decision tree), cv_limit (default 0.25), db_path for the reviews.
+    The dashboard, the training script and the evaluation all call this one function, so
+    the tree is trained on exactly the findings that the app later scores.
+    settings keys: use_suffix, repeats, subdomains, minutes. Optional: cv_limit (default 0.25).
     """
     results = [
         match_indicators(logs, indicators, use_suffix=settings["use_suffix"]),
@@ -105,8 +125,16 @@ def find_everything(logs, indicators, allowlist, settings, db_path="reviews.db")
                          cv_threshold=settings.get("cv_limit", DEFAULT_CV_THRESHOLD)),
     ]
     results = [table for table in results if not table.empty]
-    combined = pd.concat(results, ignore_index=True) if results else pd.DataFrame(columns=FINDING_COLUMNS)
+    return pd.concat(results, ignore_index=True) if results else pd.DataFrame(columns=FINDING_COLUMNS)
 
+
+def find_everything(logs, indicators, allowlist, settings, db_path="reviews.db"):
+    """Run all the rules and return (findings, removed by the allowlist).
+
+    settings keys: use_suffix, repeats, subdomains, minutes. Optional keys:
+    engine (default decision tree), cv_limit (default 0.25), db_path for the reviews.
+    """
+    combined = run_rules(logs, indicators, settings)
     kept, removed = apply_allowlist(combined, allowlist)
     enriched = attach_threat_intel(kept, indicators)
     scored = set_priority(enriched, logs, indicators, settings.get("engine", ENGINE_TREE))
