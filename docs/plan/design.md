@@ -125,7 +125,7 @@ All input files are CSV files saved as UTF-8. All sample data is made up.
 
 | File | What it keeps |
 |---|---|
-| `data/model/decision_tree.json` | The trained tree and the CV limit chosen on training devices |
+| `data/model/decision_tree.json` | The trained tree and the CV limit chosen on the fake benchmark |
 | `data/eval_results.json` | The results of the evaluation: scores, scenarios, signal use, speed and memory |
 | `data/benchmark/` | The fake benchmark files. Made on demand, not uploaded to GitHub |
 | `data/final_data/` | A larger made-up set for the presentation, made by `scripts/generate_final_data.py` |
@@ -217,7 +217,7 @@ A program on a timer asks again and again with the same gap. A person does not.
 4. At least 5 queries and a CV at or below the limit (default 0.25) raise a finding.
 
 A CV near 0 means a steady rhythm. All the queries are used, not only those in one minute, so slow
-beacons are found. The default limit is the one chosen when the tree was trained, on training devices only.
+beacons are found. The default limit is the one chosen on the fake benchmark when the tree was trained. In the evaluation, it is chosen on the training devices only.
 A burst of queries in one second is not beaconing, because the mean gap is 0.
 
 ### For the two counting rules (frequency and many_subdomains)

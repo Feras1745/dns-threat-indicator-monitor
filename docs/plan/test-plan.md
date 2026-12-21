@@ -45,7 +45,7 @@ The numbers stay the same as in the requirements, so they are not always in orde
 | 4 | Look at the `frequency` finding | Only one, for lines 7 to 11. `quiet.example` (4 queries) is not flagged |
 | 5 | Set **Time window (minutes)** to 2, then back to 1 | A second `frequency` finding (lines 16 to 20) appears, then goes away. The total goes from 5 to 6 and back |
 | 11 | Upload `allowlist.csv` | The `frequency` and `beaconing` findings for `repeat.example` are hidden (2 removed by allowlist). The two matches and the `slow.example` beaconing finding stay (3 findings) |
-| 14 | Upload `dns_log_subdomains.csv` as the DNS log | One finding: `many_subdomains`, `tunnel.example`, count 5, lines 2 to 6, priority Low with the decision tree (Medium with Fixed rules) |
+| 14 | Upload `dns_log_subdomains.csv` as the DNS log, then switch to Fixed rules | One finding: `many_subdomains`, `tunnel.example`, count 5, lines 2 to 6, priority Low with the decision tree (Medium with Fixed rules) |
 
 ### Dashboard
 
