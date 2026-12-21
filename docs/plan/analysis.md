@@ -10,6 +10,7 @@ A finding is a warning to check, not proof of compromise.
 | Update or backup software | It asks for the same name again and again (`frequency`) | Check the program. If it is safe, add the full name to the trusted domain list (allowlist) |
 | One visit asking for several record types | A, AAAA and HTTPS requests each count as one query (`frequency`) | Check the query types in the log lines |
 | Large websites and delivery networks | They use many subdomains (`many_subdomains`) | Check who owns the parent domain. If it is safe, add the parent to the trusted list |
+| A program that checks a server on a timer, such as a mail or weather check | The queries come at regular times (`beaconing`) | Check the program. If it is safe, add the full name to the trusted list |
 | An out-of-date indicator | The domain is safe now but still on the list (`exact` or `suffix`) | Check where the list came from and update it |
 | Security testing | Someone asks for listed domains on purpose | Confirm with them and mark it Benign |
 
@@ -19,11 +20,13 @@ A finding is a warning to check, not proof of compromise.
 |---|---|---|
 | A bad domain that is not on the list | List matching only finds listed domains and their subdomains | Keep the list up to date |
 | A look-alike name, such as `b4d.test` when `bad.test` is listed | The name is different from the listed one | Add known look-alikes to the list |
-| Slow repeated queries | They never reach the limit inside one time window | Add a second, longer window |
+| Slow repeated queries with irregular gaps | They never reach the limit inside one time window, and the timing is not regular enough for `beaconing` | Study normal traffic, then lower the limit or use a longer time window |
+| Malware that adds random delays (jitter) to its timing | The CV of the gaps is above the limit, so `beaconing` does not fire | Raise the CV limit a little, and accept more false alarms |
 | Only a few subdomains at a time | Fewer than 5 different names in the window | Lower the limit after studying normal traffic |
 | Several devices sharing the work | Each device is counted alone | Also count each domain across devices |
 | Data hidden in reverse lookups | `many_subdomains` skips names ending in `.arpa` | Add a separate check for unusual reverse lookups |
-| A trusted domain that is misused | The trusted list hides its `frequency` and `many_subdomains` findings | Keep the list short and review it often |
+| A trusted domain that is misused | The trusted list hides its `frequency`, `many_subdomains` and `beaconing` findings | Keep the list short and review it often |
+| An attack the decision tree ranks too low | On our benchmark the tree finds 70.5% of the attacks, against 89.4% for the fixed rules (see below) | Read the Low findings too. The safety rule keeps every listed-domain match at High or Medium |
 | A broken log line | It is rejected, so no rule checks it | Read the rejected rows after each upload |
 | Encrypted DNS sent to another server | The query never reaches this log | Collect logs from that server too |
 
@@ -43,9 +46,28 @@ A finding is a warning to check, not proof of compromise.
 - `reviews.db` is created in the folder you start the app from. Start it from the project folder, or saved
   reviews will seem to be missing.
 
+## What the evaluation showed
+
+The Evaluation tab tests the tool on fake data that we made ourselves: 120 devices, 50,803 rows, 1,958
+device-domain pairs, 133 of them malicious. The devices are split 70% and 30%, five times. Numbers are
+the mean of the five test sets (`data/eval_results.json`).
+
+| Measure | Fixed rules | Decision tree + safety floor |
+|---|---|---|
+| Accuracy | 92.8% | 97.9% |
+| Precision | 45.5% | 92.9% |
+| Recall (attacks found) | 89.4% | 70.5% |
+| False alarms per split | 38.4 | 2.0 |
+
+- The tree removes about 95% of the false alarms, but it also misses more attacks.
+- DNS tunnelling alerts fall from 98% to 35%, and beaconing alerts from 60% to 49%. Exact and suffix hits stay at 100%.
+- Harmless timer-based polling alerts fall from 38% to 7%, and harmless CDN subdomains from 89% to 0%.
+- The benchmark is our own invention, with harmless look-alikes and hidden attacks. It shows how the two methods
+  compare. It does not show how the tool would do on a real network.
+
 ## What the analyst does with a finding
 
-1. Start with High, then Medium, then Low.
+1. Start with High, then Medium, then Low. Open **Why this priority?** to see how the priority was set.
 2. Open the finding and read its log lines: which device, when, which query type and what the answer was.
 3. Look for a normal explanation, such as the false alarms above.
 4. Choose a status and write the reason in the note:
@@ -61,13 +83,16 @@ With the default settings on `dns_log_sample.csv`:
 | Domain or line | Result | Why |
 |---|---|---|
 | `bad.test` | `exact`, High | It is on the list |
-| `A.Bad.Test.` | `suffix`, Medium | After cleaning it is `a.bad.test`, which is under `bad.test` |
-| `repeat.example` | `frequency`, Low | 5 queries in 40 seconds (lines 7 to 11) |
+| `A.Bad.Test.` | `suffix`, High with the tree (Medium with fixed rules) | After cleaning it is `a.bad.test`, which is under `bad.test` |
+| `repeat.example` | `frequency`, Low, and `beaconing`, Low | 5 queries in 40 seconds, exactly 10 seconds apart (lines 7 to 11) |
 | `notbad.test`, `bad.test.example` | Not flagged | They only look like `bad.test` |
 | `quiet.example` | Not flagged | Only 4 queries |
-| `slow.example` | Not flagged | 5 queries in 80 seconds. A 2 minute window does flag it |
+| `slow.example` | `beaconing`, Low | 5 queries exactly 20 seconds apart (lines 16 to 20). `frequency` flags it only with a 2 minute window |
 | `university.example` | Not flagged | An ordinary query |
 | Lines 21 to 23 | Rejected | A bad time, a bad IP address and an empty domain |
 
 With `dns_log_subdomains.csv`, five different names under `tunnel.example` in 40 seconds gave one
-`many_subdomains` finding (Medium).
+`many_subdomains` finding (Low with the tree, Medium with fixed rules).
+
+With the default settings that is 5 findings on `dns_log_sample.csv`. With the allowlist `allowlist.csv`,
+the two `repeat.example` findings are hidden and 3 are left.
