@@ -31,6 +31,7 @@ is described in the four personal notes in this folder.
 - 160 automated tests pass, also with warnings turned into errors.
 - A fresh copy of the project, with a new environment and the network switched off, passes the tests and
   the app smoke test. See [`offline-check-v2.md`](../test-results/offline-check-v2.md).
+- Manual tests 1 to 25 were run again on the app: 24 passed and test 12 is still open (it needs a second computer). See [`results.md`](../test-results/results.md).
 - Training and evaluating again gives the same tree and the same scores. Only the speed numbers change.
 - Every data file was scanned: no domain outside `.test`, `.example` or `.arpa`, and no address outside the
   documentation ranges.
@@ -38,6 +39,4 @@ is described in the four personal notes in this folder.
 ## Still to do by the team
 
 - Manual test 12: follow the README on a second computer with the internet off.
-- Run the manual tests again on the current app (tests 1 to 20 and the new 21 to 25) and replace the old
-  screenshots and the backup video.
 - Run the Windows and macOS check for this branch.
