@@ -6,7 +6,7 @@ This is **not** manual test 12. Test 12 needs a person, a second computer and th
 
 ## What was done
 
-1. A fresh clone of branch `v2-integration` in an empty folder. Its code and tests are the same as the files on GitHub from commit `a97b6f1` ("Add tests for version 2 changes (160 total)") on. No later commit changes code or tests.
+1. A fresh clone of branch `v2-integration` in an empty folder. Its code and tests are the same as the files on GitHub from commit `a97b6f1` ("Add tests for version 2 changes (160 total)") on. Later commits change only comments, import order and one help text in `app.py`, `pipeline.py` and `evaluation.py`. The 160 automated tests and the app start-up check were run again after those changes.
 2. A new Python virtual environment and `pip install -r requirements.txt` (the tests ran in this environment).
 3. A network sandbox with no connection to anything outside the machine (a connection to 8.8.8.8 failed). Only the loopback address `localhost` was switched on, which Streamlit needs.
 4. Inside that sandbox:
