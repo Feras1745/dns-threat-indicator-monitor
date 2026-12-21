@@ -5,7 +5,7 @@ app) is kept as history in [`results-first-run.md`](results-first-run.md).
 
 Run by: Feras Rajaee Askar (team leader)
 Date: 21 December 2026
-App version (commit): 145cbd0 (branch `v2-integration`). The app code is the same as in commit 8bf7701. The commits after it only changed notes.
+App version: branch `v2-integration` on GitHub. The code and tests are the same as the files from commit `a97b6f1` ("Add tests for version 2 changes (160 total)") on. No later commit changes code or tests. On 21 December 2026 every app, data and test file of the tested copy was compared with the file on GitHub, and all were identical.
 Setup: Python 3.13, Streamlit 1.68.0, a fresh `reviews.db` for every test, and only fake data (`.test` and `.example` names, `192.0.2.x` addresses).
 
 How the tests were run: each test was done in the real app, in a browser, with the exact steps of
@@ -36,7 +36,7 @@ With this setup the app starts with 5 findings, 19 valid rows and 3 rejected row
 | 13 | Look at the top 10 chart, then Queries per Minute for repeat.example and slow.example | Top 10: repeat.example 5, slow.example 5, quiet.example 4. Per minute: 5 in one minute, then 3 and 2 | Top 10 bars (read by hovering): repeat.example: 5; slow.example: 5; quiet.example: 4. repeat.example per minute: timestamp 2026-12-01 10:01 count 5. slow.example per minute: timestamp 2026-12-01 10:03 count 3, timestamp 2026-12-01 10:04 count 2 | Pass | [test-13a-top10](v2/test-13a-top10.png), [test-13b-per-minute-slow](v2/test-13b-per-minute-slow.png) |
 | 14 | Upload dns_log_subdomains.csv as the DNS log, then switch to Fixed rules | One finding: many_subdomains, tunnel.example, count 5, lines 2 to 6, priority Low with the decision tree (Medium with Fixed rules) | 1 finding: many_subdomains tunnel.example count 5 lines 2 to 6 priority Low (Decision tree); priority Medium (Fixed rules) | Pass | [test-14a-tree](v2/test-14a-tree.png), [test-14b-fixed-rules](v2/test-14b-fixed-rules.png) |
 | 15 | Look at the order of the findings, then set Priority method to Fixed rules | Decision tree: High, High, Low, Low, Low. Fixed rules: High, Medium, Medium, Medium, Low. Never a lower one above a higher one | Decision tree: High, High, Low, Low, Low. Fixed rules: High, Medium, Medium, Medium, Low. Sorted correctly: True | Pass | [test-15-fixed-order](v2/test-15-fixed-order.png) |
-| 16 | Download the summary | 5 findings. Counts by Priority: High 2, Low 3. Domains are written like bad[.]test, and the last line says findings are not proof | Counts by Priority: - High: 2, - Low: 3. Domains written like bad[.]test: True. Last line: Findings are warnings for review. They are not proof of compromise. | Pass | [test-16-summary-button](v2/test-16-summary-button.png) |
+| 16 | Download the summary | 5 findings. Counts by Priority: High 2, Low 3. Domains are written like bad[.]test, and the last line says findings are not proof | Total findings: 5. Counts by Priority: High 2, Low 3. Domains written like bad[.]test: True. Last line: Findings are warnings for review. They are not proof of compromise. | Pass | [test-16-summary-button](v2/test-16-summary-button.png) |
 | 17 | Upload indicators_defanged.csv as the indicator list | Line 3 still matches | 5 findings: High exact bad.test (line 3); High suffix a.bad.test (line 4); Low frequency repeat.example (lines 7 to 11); Low beaconing repeat.example (lines 7 to 11); Low beaconing slow.example (lines 16 to 20) | Pass | [test-17-defanged](v2/test-17-defanged.png) |
 | 18 | Log out, try a wrong password, sign in, then open Activity log | An error message, then LOGOUT, LOGIN_FAILED and LOGIN in the log | Error message: "Wrong username or password.". Log shows (newest first): LOGIN, LOGIN_FAILED, LOGOUT, LOGIN | Pass | [test-18a-wrong-password](v2/test-18a-wrong-password.png), [test-18b-activity-log](v2/test-18b-activity-log.png) |
 | 19 | Save line 3 as Confirmed suspicious, then choose that under Review status | Only line 3 is shown | Message: Review saved. After the filter: 1 finding: High exact bad.test (line 3) | Pass | [test-19-status-filter](v2/test-19-status-filter.png) |
@@ -65,14 +65,14 @@ Tests 21 to 25 are the new tests for the version 2 features (beaconing, CV limit
 | Check | How | What should happen | What happened | Pass / Fail |
 |---|---|---|---|---|
 | Speed | Load a made-up log of 10,000 lines (fake .example names, 60 devices) | Shown in less than 10 seconds | 10,000 lines: valid rows 10000, findings counted 67, shown after 6.6 s | Pass |
-| No clickable domains | Look at the screens (final_data loaded, all tabs) | No domain is a link | 10 links on the page, 0 of them contain a domain from the data | Pass |
-| No password in the code | Search the code for written passwords. Read how passwords are saved | No password is written in it, and only salted hashes are saved | Search found 0 written passwords in app.py, dns_monitor and scripts. users.py uses PBKDF2 with a salt: True | Pass |
+| No clickable domains | Load the three final_data files, then look at every tab (Dashboard, Evaluation, Activity log) with different findings selected. List every link and image on the page. Open the downloaded summary and CSV | No domain is a link | 11 links on each page, all of them in-page heading anchors (for example `#findings`). None contains a domain from the data, and the downloads contain no web address. Domains in the summary are written like bad[.]test | Pass |
+| No password in the code | Search `app.py`, `dns_monitor`, `scripts`, `.github` and `data` for password, secret, token and API key, and read `dns_monitor/users.py` | No password is written in the code, and only salted hashes are saved | Every match only reads, checks or hashes a password that a person types (or makes a random test password). No password is written in any file. `users.py` saves a random salt and a PBKDF2-HMAC-SHA256 hash (200,000 rounds), never the password. There is no default account: the first person to sign in creates the manager | Pass |
 | Offline | Fresh copy of the project, new environment, network switched off ([details](offline-check-v2.md)) | Tests and app start work | 160 automated tests passed and the app smoke test passed | Pass |
 | Windows and macOS | GitHub Actions run on the final code | Passes on both | Not run yet for version 2. The team runs it on the final code | Pending |
 
 Speed in more detail: the same 10,000 line log was also analysed without the browser (load, match and rules, three runs).
 It took 4.7 to 4.9 seconds each time. The rest of the 6.6 seconds is the browser drawing the page. The first
-run (phase one app) was faster, under 4 seconds, because it had fewer rules. Both are inside the 10 second limit.
+run (phase one app) took under 4 seconds. Both are inside the 10 second limit.
 
 Screenshots: [`v2/quality-speed.png`](v2/quality-speed.png) and [`v2/quality-no-links.png`](v2/quality-no-links.png).
 
@@ -92,7 +92,7 @@ No test failed.
 
 ## Backup video
 
-- File: [`backup-demo.mp4`](backup-demo.mp4), recorded on 21 December 2026 from the real app (commit 145cbd0), 1 minute 54 seconds, with captions and no sound.
-- It shows: sign-in, the sample files (5 findings), Why this priority?, Fixed rules and Decision tree, the final data (8 findings), threat intelligence, the beaconing limit (CV), the Evaluation tab and the Activity log.
+- File: [`backup-demo.mp4`](backup-demo.mp4), recorded on 21 December 2026 from the real version 2 app, 2 minutes 11 seconds (1440 x 900, H.264, 2.4 MB), with captions and no sound.
+- It shows: sign-in, the sample files (5 findings), Why this priority?, Fixed rules and Decision tree (with the findings table after each change), the final data (8 findings), threat intelligence, the beaconing limit (CV) at 0.05 and 0.25, the Evaluation tab and the Activity log.
 - It uses fake data only. The password typed in the video belongs to a throw-away test copy.
 - Plays on another computer: not checked yet. The team opens it once on a second computer.

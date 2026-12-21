@@ -6,7 +6,7 @@ This is **not** manual test 12. Test 12 needs a person, a second computer and th
 
 ## What was done
 
-1. A fresh clone of branch `v2-integration` (commit `8bf7701`) in an empty folder.
+1. A fresh clone of branch `v2-integration` in an empty folder. Its code and tests are the same as the files on GitHub from commit `a97b6f1` ("Add tests for version 2 changes (160 total)") on. No later commit changes code or tests.
 2. A new Python virtual environment and `pip install -r requirements.txt` (the tests ran in this environment).
 3. A network sandbox with no connection to anything outside the machine (a connection to 8.8.8.8 failed). Only the loopback address `localhost` was switched on, which Streamlit needs.
 4. Inside that sandbox:
@@ -21,4 +21,4 @@ This is **not** manual test 12. Test 12 needs a person, a second computer and th
 
 ## Backup video
 
-`backup-demo.mp4` was checked with `ffprobe`: H.264 video, yuv420p, 1366 x 768, 25 frames per second, 58 seconds, 0.85 MB, no audio. This is the most widely playable MP4 format. It has **not** been played on another computer. The video shows the old version of the app (3 findings), so it must be recorded again for version 2 in Phase 4.
+`backup-demo.mp4` (recorded on 21 December 2026 from the real version 2 app) was checked with `ffprobe`: H.264 video, yuv420p, 1440 x 900, 25 frames per second, 2 minutes 11 seconds, 2.4 MB, no audio. This is the most widely playable MP4 format. It has **not** been played on another computer yet.
