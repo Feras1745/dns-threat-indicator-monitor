@@ -6,7 +6,7 @@ import pytest
 from dns_monitor import FINDING_COLUMNS
 from dns_monitor.loaders import load_indicators
 from dns_monitor.pipeline import (
-    ENGINE_RULES, ENGINE_TREE, apply_safety_floor, attach_threat_intel, find_everything, set_priority)
+    ENGINE_RULES, ENGINE_TREE, apply_safety_floor, attach_threat_intel, find_everything, intel_age_days, run_rules, set_priority)
 
 START = datetime(2026, 12, 1, 10, 0, 0)
 SETTINGS = {"use_suffix": True, "repeats": 5, "subdomains": 5, "minutes": 1}
@@ -72,12 +72,13 @@ def test_find_everything_with_no_findings_has_the_same_columns(indicators, tmp_p
     assert "priority" in findings.columns and "status" in findings.columns
 
 
-def test_allowlist_still_hides_only_counting_findings(indicators, tmp_path):
+def test_allowlist_hides_only_behaviour_findings_and_never_an_indicator(indicators, tmp_path):
     rows = [(i, "192.0.2.11", "same.example", "NOERROR") for i in range(5)]
     rows += [(10, "192.0.2.10", "bad.test", "NOERROR")]
     findings, removed = find_everything(make_logs(rows), indicators, {"same.example", "bad.test"},
                                         SETTINGS, db_path=tmp_path / "r.db")
-    assert list(removed["method"]) == ["frequency"]
+    # Five queries one second apart are a repeat burst and also look like a timer.
+    assert set(removed["method"]) == {"frequency", "beaconing"}
     assert "exact" in set(findings["method"])
 
 
@@ -131,3 +132,32 @@ def test_findings_are_sorted_high_first(indicators, tmp_path):
     findings, _ = find_everything(make_logs(rows), indicators, set(), SETTINGS, db_path=tmp_path / "r.db")
     ranks = findings["priority"].map({"High": 0, "Medium": 1, "Low": 2}).tolist()
     assert ranks == sorted(ranks)
+
+
+def test_run_rules_returns_findings_before_the_allowlist_and_priority(indicators):
+    rows = [(i, "192.0.2.11", "same.example", "NOERROR") for i in range(5)]
+    rows += [(10, "192.0.2.10", "bad.test", "NOERROR")]
+    findings = run_rules(make_logs(rows), indicators, SETTINGS)
+    assert set(findings["method"]) == {"exact", "frequency", "beaconing"}
+    assert "priority" not in findings.columns
+
+
+def test_set_priority_uses_the_tree_it_is_given(indicators):
+    from dns_monitor.decision_tree import FEATURE_NAMES, CARTDecisionTree
+    quiet = dict.fromkeys(FEATURE_NAMES, 0.0)
+    loud = dict(quiet, exact_match=1.0)
+    tree = CARTDecisionTree(max_depth=2).fit([quiet, loud], ["Low", "High"])
+    rows = [(0, "192.0.2.10", "bad.test", "NOERROR")]
+    logs = make_logs(rows)
+    findings = run_rules(logs, indicators, SETTINGS)
+    scored = set_priority(findings, logs, indicators, ENGINE_TREE, tree=tree)
+    assert list(scored["priority"]) == ["High"]
+
+
+def test_intel_age_is_counted_from_the_last_query_not_from_today(indicators):
+    logs = make_logs([(0, "192.0.2.10", "a.example", "NOERROR"), (3600, "192.0.2.10", "a.example", "NOERROR")])
+    assert intel_age_days("2026-11-21", logs) == 10        # the log day is 2026-12-01
+    assert intel_age_days("2026-12-01", logs) == 0
+    assert intel_age_days("2026-12-05", logs) == -4        # indicator added after the log
+    assert intel_age_days("", logs) is None
+    assert intel_age_days("2026-11-21", logs.iloc[0:0]) is None
