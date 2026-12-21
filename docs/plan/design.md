@@ -177,7 +177,7 @@ Reverse lookups (names ending in `.arpa`) are skipped, because they are normal t
 
 ### Trusted domains and priority
 
-- The trusted domain list (allowlist) hides only `frequency` and `many_subdomains` findings. It never
+- The trusted domain list (allowlist) hides only `frequency`, `many_subdomains` and `beaconing` findings. It never
   hides `exact` or `suffix`.
 - The name must be the same. Trusting `vendor.example` does not hide `updates.vendor.example`.
 - For `many_subdomains`, add the parent domain to the list.
