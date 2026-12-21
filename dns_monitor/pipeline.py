@@ -4,6 +4,8 @@ The steps are the same each time: find, hide allowlisted noise, add threat intel
 set the priority, add the saved reviews. The dashboard only draws the result, so this part
 can be tested without Streamlit.
 """
+import re
+
 import pandas as pd
 
 from dns_monitor import FINDING_COLUMNS
@@ -71,6 +73,10 @@ def intel_age_days(indicator_date, logs):
     return (last_query - pd.Timestamp(indicator_date)).days
 
 
+def _a(word):
+    return "an" if word[0] in "aeiou" else "a"
+
+
 def apply_safety_floor(findings):
     """Raise an indicator match that the tree ranked too low. Never lowers a priority.
 
@@ -82,9 +88,25 @@ def apply_safety_floor(findings):
             result["priority"].map(PRIORITY_ORDER) > PRIORITY_ORDER[floor])
         result.loc[too_low, "xai_path"] = (
             result.loc[too_low, "xai_path"]
-            + f" | Safety rule: a {method} indicator match is never below {floor}.")
+            + f" | Safety rule: {_a(method)} {method} indicator match is never below {floor}.")
         result.loc[too_low, "priority"] = floor
+    if "counterfactual" in result.columns:
+        result["counterfactual"] = [_keep_hint_true(hint, method) for hint, method
+                                    in zip(result["counterfactual"], result["method"])]
     return _sort_by_priority(result)
+
+
+def _keep_hint_true(hint, method):
+    """The what-if hint comes from the tree alone. Make sure it does not promise a drop
+    below the safety floor, because the floor would stop that drop."""
+    floor = SAFETY_FLOOR.get(method)
+    dropped_to = re.search(r"priority would drop from \w+ to (\w+)\.$", hint)
+    if floor and dropped_to and PRIORITY_ORDER.get(dropped_to.group(1), 2) > PRIORITY_ORDER[floor]:
+        return (hint.split(", priority would drop")[0]
+                + f", the tree would lower the priority, but the safety rule keeps "
+                  f"{_a(method)} {method} indicator match at {floor} or above. "
+                  f"So it stays {floor}.")
+    return hint
 
 
 def set_priority(findings, logs, indicators, engine=ENGINE_TREE, tree=None):

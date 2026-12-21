@@ -66,6 +66,11 @@ def summary_report(findings):
             else findings["method"].map(PRIORITY_BY_METHOD).fillna("Low")
         )
 
+        lines.append("## Counts by Priority")
+        counts = priorities.value_counts()
+        lines.extend(f"- {level}: {counts[level]}" for level in ("High", "Medium", "Low") if level in counts)
+        lines.append("")
+
         lines.append("## Counts by Method")
         lines.extend(_format_counts(findings["method"]))
         lines.append("")
