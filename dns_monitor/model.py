@@ -82,7 +82,11 @@ def choose_cut_off(logs, truth, devices=None):
             continue
         values.append(cv)
         flags.append(1 if scenario.get((ip, domain)) == "slow_robotic_beaconing" else 0)
-    return choose_cv_threshold(values, flags)
+    try:
+        return choose_cv_threshold(values, flags)
+    except ValueError as error:
+        raise ValueError("The benchmark is too small to choose a CV limit: it has no beacon among "
+                         "the chosen devices. Use at least 30 devices.") from error
 
 
 def train_model(findings, logs, indicators, truth, max_depth=TREE_DEPTH):
