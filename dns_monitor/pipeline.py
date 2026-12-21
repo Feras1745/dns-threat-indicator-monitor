@@ -132,7 +132,9 @@ def set_priority(findings, logs, indicators, engine=ENGINE_TREE, tree=None):
 
 
 def run_rules(logs, indicators, settings):
-    """Run the four detection rules and return all findings, with no allowlist and no priority.
+    """Run the detection rules and return all findings, with no allowlist and no priority.
+
+    The rules are exact, suffix, frequency, many_subdomains and beaconing.
 
     The dashboard, the training script and the evaluation all call this one function, so
     the tree is trained on exactly the findings that the app later scores.
@@ -154,7 +156,8 @@ def find_everything(logs, indicators, allowlist, settings, db_path="reviews.db")
     """Run all the rules and return (findings, removed by the allowlist).
 
     settings keys: use_suffix, repeats, subdomains, minutes. Optional keys:
-    engine (default decision tree), cv_limit (default 0.25), db_path for the reviews.
+    engine (default decision tree) and cv_limit (default 0.25). db_path is the file
+    where the saved reviews are kept.
     """
     combined = run_rules(logs, indicators, settings)
     kept, removed = apply_allowlist(combined, allowlist)

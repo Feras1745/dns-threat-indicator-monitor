@@ -4,7 +4,8 @@ How the test works, in plain steps:
   1. The 120 benchmark devices are shuffled with a seed and split 70% train / 30% test.
      The test devices are never seen during training or when the CV cut-off is chosen.
   2. The CV cut-off is picked on the training devices only.
-  3. The four rules run on the logs. The tree is trained on the findings of the training devices.
+  3. The detection rules (exact, suffix, frequency, many_subdomains, beaconing) run on the logs.
+     The tree is trained on the findings of the training devices.
   4. The test devices are scored two ways: with the fixed rules and with the tree plus the safety floor.
   5. Each (device, domain) pair is one "entity". An entity is alerted when its highest priority is
      High or Medium. The ground truth says if it really is malicious. That gives TP, FP, TN and FN.
