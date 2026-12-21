@@ -47,8 +47,11 @@ TOUR_STEPS = [
      "were rejected and how many findings each rule made."),
     ("Filter the findings", "Findings are sorted High, Medium, Low. Use the filters to "
      "narrow them by client, domain, rule, response code or review status."),
-    ("Review a finding", "Pick a finding, read why it appeared and check its log lines. "
+    ("Review a finding", "Pick a finding, read why it appeared and open Why this priority? "
+     "to see the steps of the decision tree. Check its log lines. "
      "Choose a status, write a note and press Save review."),
+    ("See how well it works", "The Evaluation tab compares the fixed rules with the decision tree "
+     "on made-up data. It shows the scores, the false alarms and the speed."),
     ("Export and record", "Download the findings or a summary. The Activity log tab shows "
      "who signed in, saved reviews and exported files."),
 ]
