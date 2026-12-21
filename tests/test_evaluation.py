@@ -95,7 +95,7 @@ def test_results_round_trip_and_make_tables(small_results, tmp_path):
     again = load_results(path)
     assert again["overall"]["new"]["f1"]["mean"] == pytest.approx(results["overall"]["new"]["f1"]["mean"])
     assert "Fixed rules" in overall_table(again).columns
-    assert len(scenario_table(again)) == 10
+    assert len(scenario_table(again)) == len(evaluation.benchmark.SCENARIOS)
     assert len(evaluation.performance_table(again)) == 6
     assert evaluation.importance_table(again).iloc[0, 1] >= evaluation.importance_table(again).iloc[-1, 1]
 

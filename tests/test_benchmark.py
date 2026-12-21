@@ -26,7 +26,7 @@ def test_every_scenario_label_is_known_and_priorities_match_the_labels():
     for _, _, scenario, is_malicious, priority in truth:
         assert scenario in SCENARIOS
         assert (is_malicious, priority) == SCENARIOS[scenario]
-    assert {row[2] for row in truth} == set(SCENARIOS)       # all ten scenarios appear
+    assert {row[2] for row in truth} == set(SCENARIOS)       # every scenario appears
 
 
 def test_harmless_lookalikes_exist_next_to_attacks():

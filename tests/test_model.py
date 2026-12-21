@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from dns_monitor import benchmark, model
+from dns_monitor.decision_tree import FEATURE_NAMES  # noqa: F401
 from dns_monitor.pipeline import run_rules
 
 
@@ -85,3 +86,14 @@ def test_the_committed_model_file_is_real_and_trained_on_fake_data():
     assert metadata["seed"] == benchmark.SEED and metadata["devices"] == benchmark.DEVICE_COUNT
     assert abs(sum(tree.feature_importance().values()) - 1.0) < 1e-9
     assert isinstance(pd.Series(tree.feature_importance()).max(), float)
+
+
+def test_a_benchmark_that_is_too_small_gives_a_clear_error():
+    logs, _, truth = model.make_benchmark(device_count=3)
+    with pytest.raises(ValueError, match="too small"):
+        model.choose_cut_off(logs, truth)
+
+
+def test_missing_model_file_falls_back_to_training_and_the_app_still_works(tmp_path):
+    tree = model.load_tree.__wrapped__(tmp_path / "missing.json")     # skip the cache on purpose
+    assert tree.predict_one({name: 0.0 for name in FEATURE_NAMES})["priority"] in ("High", "Medium", "Low")
