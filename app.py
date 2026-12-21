@@ -4,11 +4,11 @@ import streamlit as st
 
 from dns_monitor import users
 from dns_monitor.charts import busiest_clients, queries_per_device, response_code_counts
+from dns_monitor.evaluation import (importance_table, load_results, overall_table, performance_table,
+                                    run_default_evaluation, save_results, scenario_table)
 from dns_monitor.export import summary_report, to_csv
 from dns_monitor.loaders import load_allowlist, load_indicators, load_logs
 from dns_monitor.matching import find_domain_match
-from dns_monitor.evaluation import (importance_table, load_results, overall_table, performance_table,
-                                    run_default_evaluation, save_results, scenario_table)
 from dns_monitor.model import default_cv_limit
 from dns_monitor.pipeline import ENGINES, find_everything, intel_age_days
 from dns_monitor.reviews import STATUSES, save_review
@@ -28,7 +28,7 @@ COUNT_HELP = {
     "Frequency": "The same domain asked many times in a short time.",
     "Many subdomains": "Many different names under one parent in a short time.",
     "Beaconing": "A domain asked at very regular times, like a machine on a timer.",
-    "Removed by allowlist": "Counting findings hidden by the allowlist.",
+    "Removed by allowlist": "Findings hidden by the allowlist.",
 }
 
 COLOURS = {
@@ -61,6 +61,7 @@ def style_findings(table):
     """Colour the priority and status cells. Very large tables stay plain."""
     if len(table) > MAX_COLOURED_ROWS:
         return table
+
     def colour(value):
         return f"background-color: {COLOURS[value]}; color: white" if value in COLOURS else ""
     return table.style.map(colour, subset=["priority", "status"])

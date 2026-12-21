@@ -119,7 +119,7 @@ Broken rows are skipped and listed with their line number.
 
 **Beaconing and CV.** The gaps between the queries are measured. The coefficient of variation (CV) is the
 standard deviation of the gaps divided by their mean. A CV near 0 means the queries come at an almost fixed
-rhythm. The default limit is 0.25. It comes from the saved model and is chosen on training data only.
+rhythm. The default limit is 0.25. It comes from the saved model. In the evaluation, the limit is chosen on the training devices only.
 
 The allowlist hides only the behaviour rules (frequency, many_subdomains and beaconing). It never hides an
 indicator match.
@@ -171,8 +171,8 @@ charts are the brief's optional extensions; the others are our own ideas.
 | Many subdomains rule | Finds new names that a repeat count misses, as in DNS tunnelling | Test 14, `test_subdomains.py` |
 | Beaconing rule with CV | Finds slow, regular queries that the repeat count misses | Tests 21 and 22, `test_beaconing.py` |
 | Decision tree with a safety floor | Fewer false alarms than fixed rules, and every step can be read | Tests 23 and 24, `test_decision_tree.py` |
-| Threat intelligence fields | Shows the source, confidence and age of an indicator | Test 25, `test_pipeline.py` |
-| Evaluation on fake data | Honest scores with a spread, not one lucky number | `test_evaluation.py`, `test_benchmark.py` |
+| Threat intelligence fields | Shows the source, confidence and age of an indicator | Test 24, `test_loaders.py`, `test_pipeline.py` |
+| Evaluation on fake data | Honest scores with a spread, not one lucky number | Test 25, `test_evaluation.py`, `test_benchmark.py` |
 | Sign-in, two roles and an activity log | Shows who reviewed and exported what | Tests 18 and 20, `test_users.py` |
 | High, Medium and Low priority | The most urgent findings come first | Test 15, `test_matching.py` |
 | Trusted domain list (allowlist), optional extension in the brief | Fewer false alarms, without hiding listed domains | Test 11, `test_matching.py` |
