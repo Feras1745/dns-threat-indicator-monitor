@@ -13,7 +13,7 @@ is described in the four personal notes in this folder.
 | Safety floor and pipeline | `dns_monitor/pipeline.py` | Runs all rules, hides trusted domains, adds threat intelligence, sets priority |
 | Threat intelligence | `dns_monitor/loaders.py` | Reads optional `source`, `confidence`, `severity` and `date` columns |
 | Fake benchmark | `dns_monitor/benchmark.py`, `scripts/generate_benchmark.py` | Makes 120 fake devices and about 50,800 fake DNS rows with hidden labels |
-| Training | `dns_monitor/model.py`, `scripts/train_model.py` | Trains the tree on training devices and saves it with its CV limit |
+| Training | `dns_monitor/model.py`, `scripts/train_model.py` | Trains the tree on the fake benchmark and saves it with its CV limit |
 | Evaluation | `dns_monitor/evaluation.py`, `scripts/evaluate.py`, Evaluation tab | Compares fixed rules and the tree on test devices, five times |
 | Charts | `dns_monitor/charts.py` | Queries per device and response codes |
 | Presentation data | `scripts/generate_final_data.py`, `data/final_data/` | A larger made-up set for the demo |
