@@ -51,6 +51,18 @@ def test_summary_report_defangs_domains_and_includes_counts():
     assert report.endswith(DISCLAIMER)
 
 
+def test_summary_report_counts_by_priority_in_order():
+    base = {"client_ip": "192.0.2.10", "domain": "bad.test", "count": 1, "status": "Needs review"}
+    findings = pd.DataFrame([
+        {**base, "method": "frequency", "priority": "Low"},
+        {**base, "method": "exact", "priority": "High"},
+        {**base, "method": "suffix", "priority": "High"},
+    ])
+    report = summary_report(findings)
+    assert "## Counts by Priority\n- High: 2\n- Low: 1\n" in report
+    assert "Medium" not in report.split("## Counts by Method")[0]
+
+
 def test_summary_report_empty_table():
     empty = pd.DataFrame(columns=FINDING_COLUMNS)
     report = summary_report(empty)

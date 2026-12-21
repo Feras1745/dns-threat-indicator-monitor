@@ -114,7 +114,7 @@ def test_safety_floor_explains_itself_in_the_path():
     findings = pd.DataFrame({"method": ["exact"], "priority": ["Medium"], "xai_path": ["tree path"],
                              "timestamp": pd.to_datetime(["2026-12-01 10:00:00"])})
     result = apply_safety_floor(findings)
-    assert result.loc[0, "xai_path"] == "tree path | Safety rule: a exact indicator match is never below High."
+    assert result.loc[0, "xai_path"] == "tree path | Safety rule: an exact indicator match is never below High."
     untouched = apply_safety_floor(findings.assign(priority="High"))
     assert untouched.loc[0, "xai_path"] == "tree path"
 
@@ -161,3 +161,17 @@ def test_intel_age_is_counted_from_the_last_query_not_from_today(indicators):
     assert intel_age_days("2026-12-05", logs) == -4        # indicator added after the log
     assert intel_age_days("", logs) is None
     assert intel_age_days("2026-11-21", logs.iloc[0:0]) is None
+
+
+def test_what_if_hint_never_promises_a_drop_below_the_safety_floor():
+    row = {"timestamp": pd.to_datetime("2026-12-01 10:00:00"), "xai_path": "tree path",
+           "priority": "High",
+           "counterfactual": "What-If: If indicator_confidence were <= 0.50 (currently 2.00), "
+                             "priority would drop from High to Medium."}
+    findings = pd.DataFrame([{**row, "method": "exact"}, {**row, "method": "suffix"}])
+    result = apply_safety_floor(findings)
+    exact = result[result["method"] == "exact"].iloc[0]["counterfactual"]
+    suffix = result[result["method"] == "suffix"].iloc[0]["counterfactual"]
+    assert "safety rule keeps an exact indicator match at High" in exact
+    assert "drop from High to Medium" not in exact
+    assert suffix.endswith("priority would drop from High to Medium.")   # the floor allows Medium
