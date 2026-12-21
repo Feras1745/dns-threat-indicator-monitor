@@ -388,11 +388,14 @@ def evaluation_tab():
              "average and its spread.")
 
     if st.button("Run the evaluation again (about one minute)"):
-        with st.spinner("Making a new fake benchmark, training the tree and testing it..."):
-            results = run_default_evaluation()
-        save_results(results)
-        log("RUN_EVALUATION", "eval_results.json", f"{results['metadata']['dns_rows']} rows")
-        st.success("Evaluation finished. These numbers come from this run.")
+        try:
+            with st.spinner("Making a new fake benchmark, training the tree and testing it..."):
+                results = run_default_evaluation()
+            save_results(results)
+            log("RUN_EVALUATION", "eval_results.json", f"{results['metadata']['dns_rows']} rows")
+            st.success("Evaluation finished. These numbers come from this run.")
+        except (ValueError, OSError) as error:
+            st.error(f"The evaluation could not finish: {error}")
 
     results = load_results()
     if results is None:
