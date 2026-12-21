@@ -1,5 +1,13 @@
 # Manual test results
 
+> **History.** This page records the first full manual run of 14 December 2026, on the phase-one app
+> (commit 2d2d775, four rules, 85 automated tests). The app has changed since then: it now has a beaconing
+> rule, a decision tree, threat intelligence and an Evaluation tab, and 160 automated tests. Some expected
+> results below are different now. For example, the default sample files give 5 findings, not 3. The
+> current expected results are in [the test plan](../plan/test-plan.md). Tests 1 to 20 must be run again
+> on the current app, together with the new tests 21 to 25. The current automated check is in
+> [`offline-check-v2.md`](offline-check-v2.md).
+
 Owner: Abdelrahman Ahab
 Date: 14 December 2026
 App version (commit): 2d2d775 for the first full run. Later runs are noted below the table.
