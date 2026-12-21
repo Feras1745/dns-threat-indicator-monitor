@@ -14,6 +14,7 @@ beaconing (Low).
 
 Tests 1 to 20 were first run in phase one, on the version with four rules. Their expected results below are
 the ones for the current version. The phase-one results are kept as history in
+[the first run](../test-results/results-first-run.md). The results on the current version are in
 [the test results](../test-results/results.md). Tests 21 to 25 are new.
 
 ## Manual tests
