@@ -4,4 +4,3 @@ __pycache__/
 reviews.db
 smoke.png
 data/benchmark/
-data/eval_results.json
