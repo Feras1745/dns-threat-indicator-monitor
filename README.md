@@ -99,7 +99,7 @@ Broken rows are skipped and listed with their line number.
 | frequency | Low | One client asks for the same domain many times | 5 in 1 minute |
 
 `a.bad.test` matches `bad.test`. `notbad.test` and `bad.test.example` do not.
-The allowlist hides only the last two rules. It never hides an indicator match.
+The allowlist hides only the behaviour rules (frequency, many_subdomains and beaconing). It never hides an indicator match.
 
 The full rules, with examples, are in [the design page](docs/plan/design.md#detection-rules).
 
