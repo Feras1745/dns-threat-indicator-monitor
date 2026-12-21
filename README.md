@@ -193,8 +193,8 @@ charts are the brief's optional extensions; the others are our own ideas.
 python -m pytest
 ```
 
-There are 159 automated tests. Manual results, screenshots and a backup video are in `docs/test-results/`.
-The manual results from phase one (85 automated tests at that time) are kept as history.
+There are 160 automated tests. The manual results (24 of 25 tests passed, test 12 needs a second computer), screenshots
+and a backup video are in `docs/test-results/`. The first manual run, from phase one, is kept there as history.
 The check of the current version with the network switched off is in
 [`offline-check-v2.md`](docs/test-results/offline-check-v2.md).
 
