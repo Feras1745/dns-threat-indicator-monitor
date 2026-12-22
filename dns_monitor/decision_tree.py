@@ -19,6 +19,17 @@ FEATURE_NAMES = [
     "nxdomain_ratio",
 ]
 
+# What the screen calls each clue. The code names above stay the same in the saved tree.
+PLAIN_NAMES = {
+    "exact_match": "name is on the bad list",
+    "suffix_match": "name is under a listed domain",
+    "repeated_count": "times the same name was asked",
+    "distinct_subdomains": "number of different names",
+    "inter_arrival_cv": "timer check (CV)",
+    "indicator_confidence": "trust in the list entry",
+    "nxdomain_ratio": "share of 'no such name' answers",
+}
+
 CONFIDENCE_TO_NUM = {"Low": 1.0, "Medium": 2.0, "High": 3.0}
 PRIORITY_CLASSES = ("High", "Medium", "Low")
 
@@ -72,13 +83,15 @@ def _majority_class(labels):
 class CARTDecisionTree:
     """Pure-Python binary CART classifier using Gini impurity with local XAI explanations."""
 
-    def __init__(self, max_depth=4, min_samples_split=2, feature_names=None):
+    def __init__(self, max_depth=4, min_samples_split=2, feature_names=None,
+                 min_samples_leaf=1):
         if max_depth < 1:
             raise ValueError("max_depth must be at least 1.")
         if min_samples_split < 2:
             raise ValueError("min_samples_split must be at least 2.")
         self.max_depth = int(max_depth)
         self.min_samples_split = int(min_samples_split)
+        self.min_samples_leaf = int(min_samples_leaf)
         self.feature_names = list(feature_names or FEATURE_NAMES)
         self.root = None
 
@@ -126,6 +139,9 @@ class CARTDecisionTree:
 
                 left_n = i + 1
                 right_n = n_samples - left_n
+                # Never build a rule from only a handful of examples.
+                if min(left_n, right_n) < self.min_samples_leaf:
+                    continue
                 left_gini = 1.0 - sum((c / left_n) ** 2 for c in left_counts.values())
                 right_gini = 1.0 - sum((c / right_n) ** 2 for c in right_counts.values())
                 weighted_gini = (left_n / n_samples) * left_gini + (right_n / n_samples) * right_gini
@@ -196,7 +212,7 @@ class CARTDecisionTree:
         """Find a single feature threshold flip that lowers the predicted priority."""
         current_rank = PRIORITY_ORDER.get(predicted, 2)
         if predicted == "Low":
-            return "Already at Low priority; no lower triage tier exists."
+            return "Already at Low priority. There is no lower level."
 
         # Try path splits first, then all tree splits to find a true single-signal flip.
         candidates = [(f, t, wl) for f, t, wl in reversed(path_splits)]
@@ -224,13 +240,12 @@ class CARTDecisionTree:
             cf_rank = PRIORITY_ORDER.get(cf_pred, 2)
             if cf_rank > current_rank:
                 return (
-                    f"What-If: If {feat} were {op_text} (currently {current_val:.2f}), "
+                    f"What-If: If {PLAIN_NAMES.get(feat, feat)} were {op_text} (now {current_val:.2f}), "
                     f"priority would drop from {predicted} to {cf_pred}."
                 )
 
         return (
-            f"Priority remains {predicted} unless multiple signals fall below their "
-            "decision thresholds together."
+            f"It stays {predicted} unless several clues change at the same time."
         )
 
     def predict_one(self, features):
@@ -251,11 +266,12 @@ class CARTDecisionTree:
             alt_op = ">" if went_left else "<="
             alt_child = node.right if went_left else node.left
 
-            rule_text = f"{node.feature} ({val:.2f}) {op} {node.threshold:.2f}"
+            plain = PLAIN_NAMES.get(node.feature, node.feature)
+            rule_text = f"{plain} ({val:.2f}) {op} {node.threshold:.2f}"
             path_tokens.append(rule_text)
             xai_nodes.append(
                 {
-                    "node": f"{step_num}. {node.feature}",
+                    "node": f"{step_num}. {plain}",
                     "feature": node.feature,
                     "threshold": round(node.threshold, 3),
                     "value": round(val, 3),
@@ -272,7 +288,7 @@ class CARTDecisionTree:
         path_tokens.append(predicted)
         xai_nodes.append(
             {
-                "node": f"{step_num}. Triage Priority",
+                "node": f"{step_num}. Level",
                 "feature": "priority",
                 "threshold": None,
                 "value": predicted,

@@ -44,7 +44,7 @@ def _read_rows(file, required_columns):
     try:
         lines = list(csv.reader(io.StringIO(text, newline=""), strict=True))
     except csv.Error as exc:
-        raise ValueError("The CSV file is malformed and could not be read.") from exc
+        raise ValueError("The CSV file is broken and could not be read.") from exc
     if not lines:
         raise ValueError("The CSV file is empty.")
 

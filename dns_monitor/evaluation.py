@@ -22,7 +22,7 @@ from statistics import mean, stdev
 import pandas as pd
 
 from dns_monitor import benchmark
-from dns_monitor.decision_tree import FEATURE_NAMES, CARTDecisionTree
+from dns_monitor.decision_tree import FEATURE_NAMES, PLAIN_NAMES, CARTDecisionTree
 from dns_monitor.matching import PRIORITY_ORDER
 from dns_monitor.model import BENCHMARK_SETTINGS, TREE_DEPTH, build_training_data, choose_cut_off, train_model
 from dns_monitor.pipeline import ENGINE_RULES, ENGINE_TREE, run_rules, set_priority
@@ -238,7 +238,7 @@ METRIC_LABELS = {"accuracy": "Accuracy", "precision": "Precision", "recall": "Re
                  "f1": "F1 score", "false_positive_rate": "False positive rate",
                  "false_negative_rate": "False negative rate"}
 SCENARIO_LABELS = {
-    "normal_browsing": "Normal browsing", "near_miss_benign": "Near-miss names (harmless)",
+    "normal_browsing": "Normal browsing", "near_miss_benign": "Look-alike names (harmless)",
     "benign_periodic_poll": "Timer-based polling (harmless)", "harmless_cdn_subdomains": "CDN subdomains (harmless)",
     "harmless_updater_burst": "Updater burst (harmless)", "benign_mistyped_names": "Mistyped names (harmless)",
     "slow_robotic_beaconing": "Beaconing (attack)", "dns_tunneling": "DNS tunnelling (attack)",
@@ -258,7 +258,7 @@ def overall_table(results):
                      "Decision tree + safety floor": _percent(results["overall"]["new"][metric])})
     for count, label in (("tp", "True positives (TP)"), ("fp", "False positives (FP)"),
                          ("tn", "True negatives (TN)"), ("fn", "False negatives (FN)"),
-                         ("alert_entities", "Alerted device-domain pairs")):
+                         ("alert_entities", "Device and domain pairs warned about")):
         rows.append({"Metric": label + ", average per split",
                      "Fixed rules": f"{results['overall']['old'][count]['mean']:.1f}",
                      "Decision tree + safety floor": f"{results['overall']['new'][count]['mean']:.1f}"})
@@ -270,17 +270,18 @@ def scenario_table(results):
     rows = []
     for scenario, entry in results["per_scenario"].items():
         rows.append({"Scenario": SCENARIO_LABELS.get(scenario, scenario),
-                     "Should alert?": "Yes" if entry["malicious"] else "No",
+                     "Should warn?": "Yes" if entry["malicious"] else "No",
                      "Cases tested": entry["entities"],
-                     "Fixed rules alerted": f"{100 * entry['old_rate']:.0f}%",
-                     "Decision tree alerted": f"{100 * entry['new_rate']:.0f}%"})
+                     "Fixed rules warned": f"{100 * entry['old_rate']:.0f}%",
+                     "Decision tree warned": f"{100 * entry['new_rate']:.0f}%"})
     return pd.DataFrame(rows)
 
 
 def importance_table(results):
     """Return the signals sorted from most to least used by the tree."""
     items = sorted(results["feature_importance"].items(), key=lambda item: -item[1])
-    return pd.DataFrame({"Signal": [name for name, _ in items], "Share of decisions": [value for _, value in items]})
+    return pd.DataFrame({"Signal": [PLAIN_NAMES.get(name, name) for name, _ in items],
+                         "Share of decisions": [value for _, value in items]})
 
 
 def performance_table(results):
@@ -289,8 +290,8 @@ def performance_table(results):
     return pd.DataFrame([
         {"Measure": "DNS rows processed", "Value": f"{perf['dns_rows']:,}"},
         {"Measure": "CPU time for the full run", "Value": f"{perf['cpu_seconds']:.2f} s"},
-        {"Measure": "Wall-clock time for the full run", "Value": f"{perf['wall_seconds']:.2f} s"},
-        {"Measure": "Throughput", "Value": f"{perf['rows_per_second']:,.0f} rows per second"},
+        {"Measure": "Real time for the full run", "Value": f"{perf['wall_seconds']:.2f} s"},
+        {"Measure": "Speed", "Value": f"{perf['rows_per_second']:,.0f} rows per second"},
         {"Measure": "Time to explain and score one finding", "Value": f"{perf['scoring_ms_per_finding']:.1f} ms"},
-        {"Measure": "Peak extra memory", "Value": f"{perf['peak_memory_mb']:.1f} MB"},
+        {"Measure": "Most extra memory used", "Value": f"{perf['peak_memory_mb']:.1f} MB"},
     ])

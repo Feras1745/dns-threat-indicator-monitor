@@ -132,8 +132,8 @@ def detect_beaconing(
                 "row_numbers": rows,
                 "response_code": rcodes,
                 "explanation": (
-                    f"{client_ip} queried {domain} {len(ordered)} times with regular "
-                    f"inter-arrival timing (mean gap {mean_gap:.1f}s, CV={cv:.3f} <= {cv_threshold:.2f}). "
+                    f"{client_ip} asked for {domain} {len(ordered)} times at very regular times, like a timer "
+                    f"(average wait {mean_gap:.1f} seconds, CV={cv:.3f}, limit {cv_threshold:.2f}). "
                     "Review needed; this is not proof of compromise."
                 ),
             }

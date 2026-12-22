@@ -86,8 +86,8 @@ def build_finding(client_ip, parent, burst, threshold, window_minutes):
         "row_numbers": rows,
         "response_code": ";".join(sorted(set(burst["response_code"]))),
         "explanation": (
-            f"{client_ip} asked for {names} different subdomains of {parent} in {seconds} seconds "
-            f"(rule: {threshold} within {window_minutes} {unit}). "
+            f"{client_ip} asked for {names} different names under {parent} in {seconds} seconds "
+            f"(the limit is {threshold} in {window_minutes} {unit}). "
             "Review needed; this is not proof of compromise."
         ),
     }

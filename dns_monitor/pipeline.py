@@ -15,6 +15,7 @@ from dns_monitor.frequency import detect_frequency
 from dns_monitor.matching import PRIORITY_BY_METHOD, PRIORITY_ORDER, apply_allowlist, match_indicators
 from dns_monitor.reviews import add_reviews
 from dns_monitor.subdomains import detect_many_subdomains
+from dns_monitor.tunnelling import detect_tunnelling
 
 ENGINE_TREE = "Decision tree"
 ENGINE_RULES = "Fixed rules"
@@ -152,15 +153,66 @@ def run_rules(logs, indicators, settings):
     return pd.concat(results, ignore_index=True) if results else pd.DataFrame(columns=FINDING_COLUMNS)
 
 
+def add_ai_tunnelling(findings, logs, allowlist, indicators):
+    """Add the AI warnings to the other warnings.
+
+    The AI only adds. It never removes a warning and never lowers a level.
+    - The "many names" rule already warned about this device and domain:
+      mark that warning, and make it at least Medium. No second warning.
+    - Otherwise: add a new Medium warning.
+    Returns (all warnings, AI warnings hidden by the safe list).
+    """
+    found, details = detect_tunnelling(logs)
+    found, removed = apply_allowlist(found, allowlist)
+
+    result = findings.copy()
+    result["ai_flag"] = ""
+    result["ai_details"] = pd.Series([None] * len(result), index=result.index, dtype=object)
+
+    new_rows = []
+    for _, ai in found.iterrows():
+        same = result.index[(result["method"] == "many_subdomains")
+                            & (result["client_ip"] == ai["client_ip"])
+                            & (result["domain"] == ai["domain"])]
+        if len(same) == 0:
+            new_rows.append(ai.to_dict())
+            continue
+        for index in same:
+            result.at[index, "ai_flag"] = "yes"
+            result.at[index, "ai_details"] = details[ai["finding_id"]]
+            result.at[index, "explanation"] += " The AI tunnelling detector also flags this."
+            if PRIORITY_ORDER[result.at[index, "priority"]] > PRIORITY_ORDER["Medium"]:
+                result.at[index, "priority"] = "Medium"
+                result.at[index, "xai_path"] += " | Raised to Medium because the AI also flags it."
+                result.at[index, "counterfactual"] = ""
+
+    if new_rows:
+        added = attach_threat_intel(pd.DataFrame(new_rows, columns=FINDING_COLUMNS), indicators)
+        added["priority"] = "Medium"
+        added["xai_path"] = "Found by the AI. A new warning from the AI is Medium."
+        added["xai_nodes"] = [[] for _ in range(len(added))]
+        added["counterfactual"] = ""
+        added["ai_flag"] = "yes"
+        added["ai_details"] = [details[finding_id] for finding_id in added["finding_id"]]
+        added = added[result.columns]
+        result = added if result.empty else pd.concat([result, added], ignore_index=True)
+
+    return _sort_by_priority(result), removed
+
+
 def find_everything(logs, indicators, allowlist, settings, db_path="reviews.db"):
     """Run all the rules and return (findings, removed by the allowlist).
 
     settings keys: use_suffix, repeats, subdomains, minutes. Optional keys:
-    engine (default decision tree) and cv_limit (default 0.25). db_path is the file
-    where the saved reviews are kept.
+    engine (default decision tree), cv_limit (default 0.25) and tunnel_ai (default off).
+    db_path is the file where the saved reviews are kept.
     """
     combined = run_rules(logs, indicators, settings)
     kept, removed = apply_allowlist(combined, allowlist)
     enriched = attach_threat_intel(kept, indicators)
     scored = set_priority(enriched, logs, indicators, settings.get("engine", ENGINE_TREE))
+    if settings.get("tunnel_ai", False):
+        scored, hidden = add_ai_tunnelling(scored, logs, allowlist, indicators)
+        if not hidden.empty:
+            removed = hidden if removed.empty else pd.concat([removed, hidden], ignore_index=True)
     return add_reviews(scored, db_path=db_path), removed

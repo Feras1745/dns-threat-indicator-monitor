@@ -4,7 +4,7 @@ import re
 from dns_monitor.matching import PRIORITY_BY_METHOD
 
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-DISCLAIMER = "Findings are warnings for review. They are not proof of compromise."
+DISCLAIMER = "These are warnings to check. They are not proof of an attack."
 
 
 def safe_cell(value):
@@ -34,7 +34,7 @@ def plain_text(value):
 def to_csv(findings):
     """Return CSV text for findings with formula-like string cells neutralized."""
     # xai_nodes is a list of steps for the screen. It does not fit in one CSV cell.
-    table = findings.drop(columns=["xai_nodes"], errors="ignore")
+    table = findings.drop(columns=["xai_nodes", "ai_details"], errors="ignore")
     for col in table.columns:
         table[col] = table[col].map(safe_cell)
     return table.to_csv(index=False)
@@ -70,6 +70,10 @@ def summary_report(findings):
         counts = priorities.value_counts()
         lines.extend(f"- {level}: {counts[level]}" for level in ("High", "Medium", "Low") if level in counts)
         lines.append("")
+
+        if "ai_flag" in findings.columns:
+            lines.append(f"Flagged by the AI tunnelling detector: {int((findings['ai_flag'] == 'yes').sum())}")
+            lines.append("")
 
         lines.append("## Counts by Method")
         lines.extend(_format_counts(findings["method"]))
