@@ -1,9 +1,13 @@
 """Dashboard that checks DNS logs against a local list of suspicious domains. Works offline."""
+import json
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
-from dns_monitor import users
-from dns_monitor.charts import busiest_clients, queries_per_device, response_code_counts
+from dns_monitor import tunnelling, users
+from dns_monitor.charts import (busiest_clients, queries_per_device, response_code_counts,
+                                tree_picture)
 from dns_monitor.evaluation import (importance_table, load_results, overall_table, performance_table,
                                     run_default_evaluation, save_results, scenario_table)
 from dns_monitor.export import summary_report, to_csv
@@ -14,21 +18,33 @@ from dns_monitor.pipeline import ENGINES, find_everything, intel_age_days
 from dns_monitor.reviews import STATUSES, save_review
 
 FINDINGS_TABLE_COLUMNS = [
-    "priority", "method", "client_ip", "domain", "timestamp",
+    "priority", "method", "ai_flag", "client_ip", "domain", "timestamp",
     "indicator", "source", "confidence", "count", "row_numbers", "response_code", "status",
 ]
-METHODS = ["exact", "suffix", "frequency", "many_subdomains", "beaconing"]
+METHODS = ["exact", "suffix", "frequency", "many_subdomains", "beaconing", "ai_tunnelling"]
 MAX_COLOURED_ROWS = 2000
 
+# What the screen calls each rule. The short codes stay the same in the data and the exports.
+METHOD_NAMES = {
+    "exact": "Listed domain",
+    "suffix": "Listed sub-name",
+    "frequency": "Repeated name",
+    "many_subdomains": "Many names",
+    "beaconing": "Timer pattern",
+    "ai_tunnelling": "AI tunnelling",
+}
+TUNNEL_RESULTS = Path(__file__).resolve().parent / "data" / "tunnel_results.json"
+
 COUNT_HELP = {
-    "Valid rows": "Log rows that passed every check.",
-    "Rejected rows": "Broken rows that were skipped. See the list below.",
-    "Exact": "The domain is on the indicator list.",
-    "Suffix": "The domain is under a listed domain.",
-    "Frequency": "The same domain asked many times in a short time.",
-    "Many subdomains": "Many different names under one parent in a short time.",
-    "Beaconing": "A domain asked at very regular times, like a machine on a timer.",
-    "Removed by allowlist": "Findings hidden by the allowlist.",
+    "Good rows": "Log rows that are correct and were checked.",
+    "Bad rows": "Broken rows that were skipped. See the list below.",
+    "Listed domain": "The name is on the list of bad domains.",
+    "Listed sub-name": "The name ends with a listed domain, like a.bad.test.",
+    "Repeated name": "The same name was asked many times in a short time.",
+    "Many names": "Many different names under one domain in a short time.",
+    "Timer pattern": "A name was asked at very regular times, like a timer (beaconing).",
+    "AI tunnelling": "The AI thinks data may be hidden inside these names.",
+    "Hidden (safe list)": "Warnings hidden because the domain is on your safe list.",
 }
 
 COLOURS = {
@@ -41,19 +57,17 @@ COLOURS = {
 }
 
 TOUR_STEPS = [
-    ("Load the files", "Use the sidebar to upload a DNS log and an indicator list. "
-     "The allowlist is optional. Sample files are in the data folder."),
+    ("Load the files", "On the left, upload a DNS log and a list of bad domains. "
+     "The safe list is optional. Sample files are in the data folder."),
     ("Check the counts", "The numbers at the top show how many rows were read, how many "
-     "were rejected and how many findings each rule made."),
-    ("Filter the findings", "Findings are sorted High, Medium, Low. Use the filters to "
-     "narrow them by client, domain, rule, response code or review status."),
-    ("Review a finding", "Pick a finding, read why it appeared and open Why this priority? "
-     "to see the steps of the decision tree. Check its log lines. "
+     "were skipped and how many warnings each rule made."),
+    ("Filter the warnings", "The most urgent warnings come first: High, Medium, Low. "
+     "Use the filters to show only what you need."),
+    ("Check one warning", "Pick a warning and read why it appeared. Look at its log lines. "
      "Choose a status, write a note and press Save review."),
-    ("See how well it works", "The Evaluation tab compares the fixed rules with the decision tree "
-     "on made-up data. It shows the scores, the false alarms and the speed."),
-    ("Export and record", "Download the findings or a summary. The Activity log tab shows "
-     "who signed in, saved reviews and exported files."),
+    ("See how well it works", "The Evaluation tab shows the test results on made-up data."),
+    ("Save and record", "Download the warnings or a summary. The Activity log tab shows "
+     "who did what."),
 ]
 
 
@@ -130,25 +144,28 @@ def sidebar():
 
     return {
         "log_file": bar.file_uploader("DNS log (CSV)", type="csv"),
-        "indicator_file": bar.file_uploader("Indicator list (CSV)", type="csv"),
-        "allowlist_file": bar.file_uploader("Allowlist (CSV, optional)", type="csv"),
-        "use_suffix": bar.toggle("Match subdomains of indicators", value=True,
-                                 help="Also flag names under an indicator, like a.bad.test."),
-        "repeats": int(bar.number_input("Repeated queries", min_value=2, value=5,
-                                        help="Same domain from one client.")),
-        "subdomains": int(bar.number_input("Different subdomains", min_value=2, value=5,
-                                           help="Different names under one parent domain.")),
+        "indicator_file": bar.file_uploader("List of bad domains (CSV)", type="csv"),
+        "allowlist_file": bar.file_uploader("Safe list (CSV, optional)", type="csv"),
+        "use_suffix": bar.toggle("Also check names under listed domains", value=True,
+                                 help="If bad.test is listed, also warn about a.bad.test."),
+        "repeats": int(bar.number_input("Repeated name: how many times", min_value=2, value=5,
+                                        help="The same name asked by one device.")),
+        "subdomains": int(bar.number_input("Many names: how many", min_value=2, value=5,
+                                           help="Different names under one domain.")),
         "minutes": int(bar.number_input("Time window (minutes)", min_value=1, value=1,
-                                        help="Used by the two counting rules.")),
+                                        help="Used by the two counting rules above.")),
         "cv_limit": float(bar.number_input(
-            "Beaconing: regularity limit (CV)", min_value=0.0, value=default_cv_limit(), step=0.05,
-            help="CV is the spread of the gaps between queries, divided by their average. "
-                 "A low CV means very regular timing. A domain is flagged at or below this limit. "
-                 "The starting value is the one chosen when the tree was trained.")),
+            "Timer pattern: limit (CV)", min_value=0.0, value=default_cv_limit(), step=0.05,
+            help="CV shows how uneven the waiting times are. Small means very regular. "
+                 "A name is flagged at or below this number.")),
         "engine": bar.selectbox(
-            "Priority method", ENGINES,
-            help="Decision tree: the tree sets the priority and shows its steps. "
-                 "Fixed rules: the old fixed list (exact High, suffix Medium, and so on)."),
+            "How to set High, Medium, Low", ENGINES,
+            help="Decision tree: the tree decides and shows its steps. "
+                 "Fixed rules: each rule always gets the same level."),
+        "tunnel_ai": bar.toggle(
+            "AI tunnelling detector", value=True,
+            help="A small AI that looks for data hidden inside names, even when it is sent "
+                 "slowly. It learned from made-up data."),
     }
 
 
@@ -171,30 +188,38 @@ def show_tour():
 
 
 def show_help():
-    with st.expander("How to read this dashboard"):
+    with st.expander("How to read this screen"):
         st.markdown(
-            "| Rule | Priority | Meaning |\n"
+            "| Rule | Level | What it means |\n"
             "|---|---|---|\n"
-            "| exact | High | The domain is on the indicator list |\n"
-            "| suffix | Medium | The domain is under a listed domain |\n"
-            "| many_subdomains | Medium | Many different names under one parent in a short time |\n"
-            "| beaconing | Medium | One domain asked at very regular times (low CV) |\n"
-            "| frequency | Low | The same domain asked many times in a short time |\n\n"
-            "The priority column in this table is the starting point for the fixed rules. "
-            "With the decision tree, the tree sets the priority and shows each step it took. "
-            "An indicator match is never ranked below its fixed priority.\n\n"
-            "The allowlist hides only the behaviour rules (frequency, many_subdomains and beaconing). "
-            "It never hides an indicator match. "
-            "A finding is a warning to check, not proof of compromise."
+            "| Listed domain | High | The name is on the list of bad domains |\n"
+            "| Listed sub-name | Medium | The name ends with a listed domain |\n"
+            "| Many names | Medium | Many different names under one domain, fast |\n"
+            "| Timer pattern | Medium | One name asked at very regular times |\n"
+            "| Repeated name | Low | The same name asked many times, fast |\n"
+            "| AI tunnelling | Medium | Data may be hidden inside the names |\n\n"
+            "These are the fixed levels. With the decision tree, the tree sets the level and "
+            "shows each step. A listed domain never gets a lower level than the one above. "
+            "The safe list can hide warnings about behaviour, but never a listed domain. "
+            "A warning is something to check. It is not proof of an attack."
         )
 
 
 # ---------------------------------------------------------------- dashboard
+def ai_flagged(findings):
+    """True for every finding the AI tunnelling detector flagged."""
+    if "ai_flag" not in findings.columns:
+        return pd.Series(False, index=findings.index)
+    return findings["ai_flag"] == "yes"
+
+
 def show_counts(logs, errors, findings, removed):
-    file_counts = {"Valid rows": len(logs), "Rejected rows": len(errors),
-                   "Removed by allowlist": len(removed)}
-    rule_counts = {label: int((findings["method"] == method).sum()) for label, method
-                   in zip(["Exact", "Suffix", "Frequency", "Many subdomains", "Beaconing"], METHODS)}
+    file_counts = {"Good rows": len(logs), "Bad rows": len(errors),
+                   "Hidden (safe list)": len(removed)}
+    rule_counts = {METHOD_NAMES[method]: int((findings["method"] == method).sum())
+                   for method in METHODS if method != "ai_tunnelling"}
+    if "ai_flag" in findings.columns:
+        rule_counts["AI tunnelling"] = int(ai_flagged(findings).sum())
 
     # Two rows of cards, so the names are never cut off.
     for counts in (file_counts, rule_counts):
@@ -202,7 +227,7 @@ def show_counts(logs, errors, findings, removed):
             column.metric(label, number, help=COUNT_HELP[label])
 
     if not errors.empty:
-        with st.expander(f"Rejected rows ({len(errors)})", expanded=True):
+        with st.expander(f"Bad rows ({len(errors)})", expanded=True):
             st.dataframe(errors, hide_index=True)
 
 
@@ -210,12 +235,13 @@ def filter_findings(findings):
     """Show the filters. An empty filter means show everything."""
     codes = sorted({code for cell in findings["response_code"] for code in cell.split(";")})
     columns = st.columns(5)
-    clients = columns[0].multiselect("Client", sorted(findings["client_ip"].unique()),
+    clients = columns[0].multiselect("Device", sorted(findings["client_ip"].unique()),
                                      help="The computer that asked.")
-    text = columns[1].text_input("Domain contains", help="Any part of a domain name.").strip().lower()
-    methods = columns[2].multiselect("Match status", METHODS, help="Which rule made the finding.")
-    wanted_codes = columns[3].multiselect("Response code", codes, help="The DNS answer, like NXDOMAIN.")
-    statuses = columns[4].multiselect("Review status", STATUSES, help="What the analyst decided.")
+    text = columns[1].text_input("Name contains", help="Any part of a domain name.").strip().lower()
+    methods = columns[2].multiselect("Found by", METHODS, format_func=METHOD_NAMES.get,
+                                     help="Which rule made the warning.")
+    wanted_codes = columns[3].multiselect("DNS answer", codes, help="For example NXDOMAIN: no such name.")
+    statuses = columns[4].multiselect("Status", STATUSES, help="What the reviewer decided.")
 
     shown = findings
     if clients:
@@ -223,7 +249,10 @@ def filter_findings(findings):
     if text:
         shown = shown[shown["domain"].str.contains(text, regex=False)]
     if methods:
-        shown = shown[shown["method"].isin(methods)]
+        wanted = shown["method"].isin(methods)
+        if "ai_tunnelling" in methods:
+            wanted = wanted | ai_flagged(shown)
+        shown = shown[wanted]
     if wanted_codes:
         shown = shown[shown["response_code"].apply(
             lambda cell: any(code in wanted_codes for code in cell.split(";")))]
@@ -234,8 +263,8 @@ def filter_findings(findings):
 
 def show_downloads(shown):
     left, right = st.columns(2)
-    count = f"{len(shown)} finding(s)"
-    left.download_button("Download findings (CSV)", to_csv(shown), "findings.csv",
+    count = f"{len(shown)} warning(s)"
+    left.download_button("Download warnings (CSV)", to_csv(shown), "findings.csv",
                          on_click=log, args=("EXPORT_CSV", "findings.csv", count))
     right.download_button("Download summary", summary_report(shown), "summary.md",
                           on_click=log, args=("EXPORT_SUMMARY", "summary.md", count))
@@ -243,28 +272,58 @@ def show_downloads(shown):
 
 def show_why(finding, logs):
     """Explain the priority: the tree steps, a what-if hint and the threat intelligence."""
-    with st.expander("Why this priority?", expanded=True):
+    with st.expander("Why this level?", expanded=True):
         st.write(finding["xai_path"])
         steps = pd.DataFrame(finding["xai_nodes"])
         if not steps.empty:
             st.dataframe(steps[["node", "decision", "alt_branch"]], hide_index=True,
-                         column_config={"node": "Step", "decision": "This finding",
-                                        "alt_branch": "Other branch"})
+                         column_config={"node": "Step", "decision": "Answer here",
+                                        "alt_branch": "Other answer"})
         if finding["counterfactual"]:
             st.caption(finding["counterfactual"])
         if finding["source"]:
-            st.write(f"Threat intelligence: source **{finding['source']}**, "
-                     f"confidence **{finding['confidence']}**, severity **{finding['severity']}**"
+            st.write(f"About this bad domain: source **{finding['source']}**, "
+                     f"trust **{finding['confidence']}**, danger **{finding['severity']}**"
                      + (f", dated {finding['date']}." if finding["date"] else "."))
             age = intel_age_days(finding["date"], logs)
             if age is not None:
-                st.caption(f"The indicator was {age} day(s) old on the day of the last query in this log."
-                           if age >= 0 else "The indicator is dated after the last query in this log. "
-                           "It is shown for information only. It does not change the priority.")
+                st.caption(f"This entry was {age} day(s) old on the last day of the log."
+                           if age >= 0 else "This entry is newer than the log. "
+                           "This does not change the level.")
+
+
+def show_ai(details, logs):
+    """Explain an AI tunnelling warning: the clues, the tree path, a what-if and a chart."""
+    with st.expander("Why did the AI flag this?", expanded=True):
+        clues = details["clues"]
+        used = details["used_clues"]
+        for column, name in zip(st.columns(len(used)), used):
+            number = f"{clues[name]:.0f}" if name == "name_count" else f"{clues[name]:.2f}"
+            column.metric(tunnelling.CLUE_NAMES[name], number)
+
+        st.markdown("**The questions the tree asked**")
+        st.dataframe(pd.DataFrame(details["steps"]), hide_index=True,
+                     column_config={"step": "Question", "answer": "Answer here",
+                                    "other_branch": "Other answer"})
+        attacks, total = details["training_match"]
+        st.write(f"In training, {attacks} of {total} examples that ended here "
+                 "were tunnelling.")
+        st.caption(details["what_if"])
+        tree = tunnelling.load_model()[0]
+        st.graphviz_chart(tree_picture(tree, details["steps"], tunnelling.CLUE_NAMES))
+
+        st.markdown("**Some of the names (shown as text, never opened)**")
+        st.code("\n".join(details["examples"]), language=None)
+
+        st.markdown(f"**Hidden text sent to {details['parent']} during the day**")
+        totals = tunnelling.hidden_characters_over_time(logs, details["client_ip"], details["parent"])
+        st.line_chart(totals, x="time", y="hidden characters")
+        st.caption("The line counts the hidden letters. If it keeps going up, data may be "
+                   "leaving, even when each name looks small.")
 
 
 def review_finding(shown, logs):
-    st.subheader("Review a finding")
+    st.subheader("Check a warning")
     rows = {row["finding_id"]: row for _, row in shown.iterrows()}
 
     def label(finding_id):
@@ -273,13 +332,16 @@ def review_finding(shown, logs):
         # A big burst can have thousands of lines, so only say how many there are.
         lines = (f"rows {row['row_numbers']}" if len(numbers) <= 6
                  else f"{len(numbers)} rows, starting at row {numbers[0]}")
-        return f"{row['priority']} | {row['method']} | {row['client_ip']} | {row['domain']} | {lines}"
+        return (f"{row['priority']} | {METHOD_NAMES.get(row['method'], row['method'])} | "
+                f"{row['client_ip']} | {row['domain']} | {lines}")
 
-    chosen = st.selectbox("Finding", list(rows), format_func=label)
+    chosen = st.selectbox("Warning", list(rows), format_func=label)
     finding = rows[chosen]
     log_once("viewed", chosen, "VIEW_FINDING", finding["method"])
 
     st.text(finding["explanation"])
+    if isinstance(finding.get("ai_details"), dict):
+        show_ai(finding["ai_details"], logs)
     show_why(finding, logs)
     line_numbers = [int(number) for number in finding["row_numbers"].split(";")]
     st.dataframe(logs[logs["row_no"].isin(line_numbers)], hide_index=True)
@@ -287,7 +349,7 @@ def review_finding(shown, logs):
     # Each finding has its own keys, so one finding never shows another one's note.
     status = st.selectbox("Status", STATUSES, index=STATUSES.index(finding["status"]),
                           key=f"status_{chosen}")
-    note = st.text_input("Analyst note", value=finding["note"], key=f"note_{chosen}")
+    note = st.text_input("Your note", value=finding["note"], key=f"note_{chosen}")
     if st.button("Save review"):
         save_review(chosen, status, note)
         log("SAVE_REVIEW", chosen, f"status={status}; note={note}")
@@ -296,29 +358,29 @@ def review_finding(shown, logs):
 
 
 def show_charts(logs, indicators, use_suffix):
-    st.subheader("Top 10 Queried Domains")
+    st.subheader("Top 10 most asked names")
     top = logs["clean_domain"].value_counts().head(10).rename_axis("domain").reset_index(name="queries")
     st.bar_chart(top, x="domain", y="queries", sort="-queries")
 
-    st.subheader("Queries per Minute")
-    domain = st.selectbox("Domain", top["domain"])
+    st.subheader("Questions per minute for one name")
+    domain = st.selectbox("Name", top["domain"])
     times = logs.loc[logs["clean_domain"] == domain, "timestamp"]
     st.bar_chart(times.dt.strftime("%Y-%m-%d %H:%M").value_counts().sort_index())
 
-    st.subheader("Queries per Device")
+    st.subheader("Questions per device")
     devices = st.multiselect("Devices (empty means all)", sorted(logs["client_ip"].unique()),
                              default=busiest_clients(logs),
-                             help="Starts with the 3 busiest devices. Add or remove devices to compare.")
+                             help="Shows the 3 busiest devices first. You can add or remove devices.")
     timeline = queries_per_device(logs, devices)
     if timeline.empty:
-        st.info("No queries for these devices.")
+        st.info("These devices asked nothing.")
     else:
         st.line_chart(timeline)
 
-    st.subheader("Response Codes")
+    st.subheader("DNS answers")
     st.bar_chart(response_code_counts(logs), x="response_code", y="queries", sort="-queries")
 
-    st.subheader("All Valid Log Rows")
+    st.subheader("All good log rows")
     names = dict.fromkeys(indicators["clean_indicator"], "")
     rows = logs.copy()
     rows["match_status"] = [
@@ -330,7 +392,7 @@ def show_charts(logs, indicators, use_suffix):
 
 def dashboard(settings):
     if not settings["log_file"] or not settings["indicator_file"]:
-        st.info("Upload a DNS log and an indicator file to start.")
+        st.info("Upload a DNS log and a list of bad domains to start.")
         return
 
     try:
@@ -344,9 +406,9 @@ def dashboard(settings):
         return
 
     # Text from a file goes in a table, so it can never turn into a link or an image.
-    for kind, errors in (("indicator", indicator_errors), ("allowlist", allowlist_errors)):
+    for kind, errors in (("bad-domain list", indicator_errors), ("safe-list", allowlist_errors)):
         if not errors.empty:
-            st.warning(f"Skipped {len(errors)} {kind} row(s):")
+            st.warning(f"Skipped {len(errors)} broken {kind} row(s):")
             st.dataframe(errors, hide_index=True)
 
     for name in ("log_file", "indicator_file", "allowlist_file"):
@@ -356,26 +418,36 @@ def dashboard(settings):
                      key=getattr(file, "file_id", None))
 
     if logs.empty:
-        st.error("No valid rows found in the DNS log.")
+        st.error("The DNS log has no good rows.")
         st.dataframe(log_errors, hide_index=True)
         return
 
-    findings, removed = find_everything(logs, indicators, allowlist, settings)
+    try:
+        findings, removed = find_everything(logs, indicators, allowlist, settings)
+    except ValueError as error:
+        st.error(str(error))
+        return
     show_counts(logs, log_errors, findings, removed)
 
-    st.subheader("Findings")
+    st.subheader("Warnings")
     if findings.empty:
-        st.info("No findings. Nothing in this log matched an indicator or passed a threshold.")
+        st.info("No warnings. Nothing in this log broke a rule.")
     else:
         shown = filter_findings(findings)
         if st.session_state.pop("saved", False):
             st.success("Review saved")
         if shown.empty:
-            st.info("No findings match these filters.")
+            st.info("No warnings match these filters.")
         else:
             # A fixed width keeps a long list of rows from pushing the other columns away.
-            st.dataframe(style_findings(shown[FINDINGS_TABLE_COLUMNS]), hide_index=True,
-                         column_config={"row_numbers": st.column_config.TextColumn(width=110),
+            columns = [name for name in FINDINGS_TABLE_COLUMNS if name in shown.columns]
+            table = shown[columns].assign(method=shown["method"].map(METHOD_NAMES))
+            st.dataframe(style_findings(table), hide_index=True,
+                         column_config={"ai_flag": "AI check", "priority": "level",
+                                        "method": "found by", "client_ip": "device",
+                                        "domain": "name", "timestamp": "time",
+                                        "indicator": "listed domain", "confidence": "trust",
+                                        "row_numbers": st.column_config.TextColumn("log rows", width=110),
                                         "source": st.column_config.TextColumn(width=170)})
             show_downloads(shown)
             review_finding(shown, logs)
@@ -384,22 +456,49 @@ def dashboard(settings):
 
 
 # ---------------------------------------------------------------- evaluation
-def evaluation_tab():
-    st.subheader("How well does it work?")
-    st.write("This compares the old fixed rules with the decision tree. The test uses synthetic "
-             "(fake) data only. Devices are split at random into 70% for training and 30% for testing, "
-             "and the test devices are never used for training. The split is repeated, so you see an "
-             "average and its spread.")
+def tunnelling_results():
+    """Show the saved test of the AI tunnelling detector (made by train_tunnel_model.py)."""
+    try:
+        results = json.loads(TUNNEL_RESULTS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        st.info("No tunnelling results yet. Run: python scripts/train_tunnel_model.py")
+        return
+    names = {"old_rule": "Old 'many names' rule", "daily_count": "Just counting names per day",
+             "ai_alone": "AI alone", "app_old_rule_plus_ai": "The app: old rule + AI"}
+    rows = []
+    for key, name in names.items():
+        value = results["final"][key]
+        rows.append({"Method": name,
+                     "Attacks caught": f"{value['tp']} of {value['tp'] + value['fn']}",
+                     "Caught (recall)": f"{value['recall']:.1%}",
+                     "Right warnings (precision)": f"{value['precision']:.1%}",
+                     "False alarms per 100 safe": f"{value['false_alarms_per_100_safe']:.1f}"})
+    st.subheader("AI tunnelling detector")
+    st.write(f"Tested on {results['final_groups']} made-up cases (one device and one domain each). "
+             f"{results['final_attack_groups']} of them were attacks. The AI never saw these cases "
+             "before.")
+    st.dataframe(pd.DataFrame(rows), hide_index=True)
+    st.caption("Weak points: the AI misses hidden pieces of 8 letters or less, of 11 to 15 letters, "
+               "and of 37 or more letters made only of 0-9 and a-f. It missed every attack in the first "
+               "test data of this project (8-letter pieces). So the old rules stay on.")
 
-    if st.button("Run the evaluation again (about one minute)"):
+
+def evaluation_tab():
+    tunnelling_results()
+    st.subheader("How well does it work?")
+    st.write("This compares the fixed rules with the decision tree, using made-up data only. "
+             "70% of the devices are used to teach the tree and 30% to test it. This is done "
+             "several times, and you see the average.")
+
+    if st.button("Run the test again (about one minute)"):
         try:
-            with st.spinner("Making a new fake benchmark, training the tree and testing it..."):
+            with st.spinner("Making new data, teaching the tree and testing it..."):
                 results = run_default_evaluation()
             save_results(results)
             log("RUN_EVALUATION", "eval_results.json", f"{results['metadata']['dns_rows']} rows")
-            st.success("Evaluation finished. These numbers come from this run.")
+            st.success("Test finished. These numbers come from this run.")
         except (ValueError, OSError) as error:
-            st.error(f"The evaluation could not finish: {error}")
+            st.error(f"The test could not finish: {error}")
 
     results = load_results()
     if results is None:
@@ -407,23 +506,24 @@ def evaluation_tab():
         return
 
     meta = results["metadata"]
-    st.caption(f"Made on {meta['generated_on']} from {meta['dns_rows']:,} fake DNS rows, {meta['devices']} devices "
-               f"and {meta['entities']:,} labelled device-domain pairs ({meta['malicious_entities']} malicious). "
-               f"Splits: {len(meta['split_seeds'])}. The CV limit was chosen on training devices only "
+    st.caption(f"Made on {meta['generated_on']}: {meta['dns_rows']:,} made-up DNS rows, "
+               f"{meta['devices']} devices, {meta['entities']:,} device and domain pairs "
+               f"({meta['malicious_entities']} are attacks). Tested {len(meta['split_seeds'])} times. "
+               f"The timer limit (CV) was chosen from the teaching data only "
                f"({meta['cv_cut_off_mean']:.2f} on average).")
-    st.markdown("**Overall results on the test devices** (mean +- standard deviation over the splits)")
+    st.markdown("**Results on the test devices** (average +- spread)")
     st.dataframe(overall_table(results), hide_index=True)
-    st.markdown("**Results for each scenario**")
+    st.markdown("**Results for each type of traffic**")
     st.dataframe(scenario_table(results), hide_index=True)
     left, right = st.columns(2)
     with left:
-        st.markdown("**Which signals the tree uses**")
+        st.markdown("**Which clues the tree uses most**")
         st.bar_chart(importance_table(results).set_index("Signal"))
     with right:
         st.markdown("**Speed and memory**")
         st.dataframe(performance_table(results), hide_index=True)
-    st.caption("These scores describe this fake benchmark, which was made on purpose with harmless "
-               "look-alikes and hidden attacks. They do not predict results on real networks.")
+    st.caption("These scores are only for this made-up data. They do not tell how the tool would "
+               "do on a real network.")
 
 
 # ---------------------------------------------------------------- activity log
@@ -432,20 +532,23 @@ def activity_tab():
     table = users.load_activity()
 
     if user["role"] != "SOC Manager":
-        st.write("Your latest actions. A SOC Manager can see everyone's.")
+        st.write("Your last actions. A SOC Manager can see everyone's.")
         st.dataframe(users.filter_activity(table, [user["username"]]).head(25), hide_index=True)
         return
 
     left, middle, right = st.columns(3)
-    names = left.multiselect("Filter by Analyst", sorted(table["username"].unique()))
-    actions = middle.multiselect("Filter by Action type", sorted(table["action"].unique()))
-    word = right.text_input("Keyword search")
+    names = left.multiselect("User", sorted(table["username"].unique()))
+    actions = middle.multiselect("Action", sorted(table["action"].unique()))
+    word = right.text_input("Search")
     shown = users.filter_activity(table, names, actions, word)
     st.dataframe(shown, hide_index=True)
     st.download_button("Download activity log (CSV)", to_csv(shown), "activity_log.csv",
                        on_click=log, args=("EXPORT_ACTIVITY", "activity_log.csv"))
 
     st.subheader("Add an account")
+    added = st.session_state.pop("added_account", None)
+    if added:
+        st.success(f"Account {added} added.")
     with st.form("add_account", clear_on_submit=True):
         username = st.text_input("New username")
         password = st.text_input("New password", type="password")
@@ -457,7 +560,8 @@ def activity_tab():
                 st.error(str(error))
             else:
                 log("ACCOUNT_CREATED", created["username"], created["role"])
-                st.success(f"Account {created['username']} added.")
+                st.session_state["added_account"] = created["username"]
+                st.rerun()      # so the log above shows the new line at once
 
 
 def main():

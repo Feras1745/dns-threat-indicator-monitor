@@ -69,23 +69,25 @@ Passwords are stored as salted PBKDF2 hashes in `reviews.db`, which is not uploa
 
 ## How to use it
 
-1. Upload a DNS log and an indicator list in the sidebar. The allowlist is optional.
-2. Read the counts and the rejected rows.
-3. Filter the findings and pick one to review.
-4. Open **Why this priority?** to see the steps behind the priority.
+1. In the sidebar, upload a **DNS log** and a **List of bad domains**. The **Safe list** is optional.
+2. Read the counts and the bad rows.
+3. Filter the warnings and pick one under **Check a warning**.
+4. Open **Why this level?** to see the steps behind High, Medium or Low. For an AI warning, **Why did the AI
+   flag this?** shows the clues, the questions, the names and a chart.
 5. Choose a status, write a note and press **Save review**.
-6. Download the findings (CSV) or the summary.
+6. Press **Download warnings (CSV)** or **Download summary**.
 
-In the sidebar you can switch subdomain matching off, change the limits and the time window, change the
-beaconing limit and choose the priority method. **Start Guided Tour** walks through the screen.
+In the sidebar you can also switch **Also check names under listed domains** off, change the limits and the time
+window, change **Timer pattern: limit (CV)**, choose **How to set High, Medium, Low** and switch the
+**AI tunnelling detector** off. **Start Guided Tour** walks through the screen.
 
 The app has three tabs: **Dashboard**, **Evaluation** and **Activity log**.
 
 Sample files are in `data/`. All of them are made up.
 
 With the sample files `dns_log_sample.csv` and `indicators.csv` and the default settings, the app shows
-5 findings: `bad.test` (High), `a.bad.test` (High), and `repeat.example` for repeated queries and for beaconing
-(Low), and `slow.example` for beaconing (Low).
+5 warnings: `bad.test` (High), `a.bad.test` (High), `repeat.example` for Repeated name and for Timer pattern
+(Low), and `slow.example` for Timer pattern (Low).
 
 ## Input files
 
@@ -103,17 +105,20 @@ All files are CSV, saved as UTF-8.
 | Indicator list | `source`, `confidence`, `severity`, `date` | Optional threat intelligence. Confidence and severity are `Low`, `Medium` or `High`. The date is `YYYY-MM-DD` |
 | Allowlist | `domain` | Trusted domain |
 
+On screen the indicator list is called **List of bad domains** and the allowlist is called **Safe list**.
+
 Broken rows are skipped and listed with their line number.
 
 ## Detection rules
 
-| Rule | Meaning | Default |
-|---|---|---|
-| exact | The domain is on the indicator list | always on |
-| suffix | The domain is under a listed domain, split at dots | on |
-| many_subdomains | One client asks for many names under one parent | 5 in 1 minute |
-| frequency | One client asks for the same domain many times | 5 in 1 minute |
-| beaconing | One client asks for a domain at very regular times, like a program on a timer | at least 5 queries, CV of the gaps at or below the limit |
+| Code name (in the CSV) | Name on screen | Meaning | Default |
+|---|---|---|---|
+| exact | Listed domain | The domain is on the indicator list | always on |
+| suffix | Listed sub-name | The domain is under a listed domain, split at dots | on |
+| many_subdomains | Many names | One client asks for many names under one parent | 5 in 1 minute |
+| frequency | Repeated name | One client asks for the same domain many times | 5 in 1 minute |
+| beaconing | Timer pattern | One client asks for a domain at very regular times, like a program on a timer | at least 5 queries, CV of the gaps at or below the limit |
+| ai_tunnelling | AI tunnelling | Data may be hidden inside the names ([see below](#ai-tunnelling-detector)) | on |
 
 `a.bad.test` matches `bad.test`. `notbad.test` and `bad.test.example` do not.
 
@@ -121,8 +126,8 @@ Broken rows are skipped and listed with their line number.
 standard deviation of the gaps divided by their mean. A CV near 0 means the queries come at an almost fixed
 rhythm. The default limit is 0.25. It comes from the saved model. In the evaluation, the limit is chosen on the training devices only.
 
-The allowlist hides only the behaviour rules (frequency, many_subdomains and beaconing). It never hides an
-indicator match.
+The allowlist hides only the behaviour rules (frequency, many_subdomains, beaconing and ai_tunnelling). It
+never hides an indicator match.
 
 The full rules, with examples, are in [the design page](docs/plan/design.md#detection-rules).
 
@@ -138,7 +143,7 @@ Every finding gets High, Medium or Low. You choose the method in the sidebar.
 The tree is plain Python, depth 4. Its 7 signals are: exact match, suffix match, repeated count, different
 subdomains, CV of the gaps, indicator confidence and the share of NXDOMAIN answers.
 
-**Why this priority?** shows each step of the tree for the chosen finding, the other branch it did not take,
+**Why this level?** shows each step of the tree for the chosen finding, the other branch it did not take,
 and a hint of what would change the result. It also shows the indicator's source, confidence, severity and
 date when the list has them.
 
@@ -168,6 +173,7 @@ charts are the brief's optional extensions; the others are our own ideas.
 
 | Addition | Why it helps | Checked by |
 |---|---|---|
+| AI tunnelling detector | Finds data hidden in names that is sent slowly, and shows why | `test_tunnelling.py` |
 | Many subdomains rule | Finds new names that a repeat count misses, as in DNS tunnelling | Test 14, `test_subdomains.py` |
 | Beaconing rule with CV | Finds slow, regular queries that the repeat count misses | Tests 21 and 22, `test_beaconing.py` |
 | Decision tree with a safety floor | Fewer false alarms than fixed rules, and every step can be read | Tests 23 and 24, `test_decision_tree.py` |
@@ -187,14 +193,33 @@ charts are the brief's optional extensions; the others are our own ideas.
 - Domains are never links, and the summary writes them as `bad[.]test`.
 - CSV exports stop spreadsheet formulas from running.
 
+## AI tunnelling detector
+
+Attackers can hide data inside domain names and send it out slowly (DNS tunnelling). This
+detector looks at all the names one device asked under one domain in one day. It checks three
+clues: how many names, how long the hidden text is, and how random it looks. A small decision
+tree then decides. It only adds warnings. You can switch it off in the sidebar.
+
+```
+python scripts/make_tunnel_demo.py      # small demo files in data/tunnel_demo
+python scripts/train_tunnel_model.py    # teach, compare and save data/tunnel_results.json
+streamlit run app.py                    # load data/tunnel_demo/dns_log.csv and indicators.csv
+```
+
+On made-up test data it caught 158 of 165 attacks, with 2 false alarms in 437 safe cases.
+It learned from made-up data only. It misses hidden pieces of 8 letters or less, of 11 to 15
+letters, and of 37 or more letters made only of 0-9 and a-f. So the other rules stay on. These numbers do not tell how
+it would do on a real network.
+
 ## Tests
 
 ```
 python -m pytest
 ```
 
-There are 160 automated tests. The manual results (24 of 25 tests passed, test 12 needs a second computer), screenshots
+There are 183 automated tests. The manual results (24 of 25 tests passed, test 12 needs a second computer), screenshots
 and a backup video are in `docs/test-results/`. The first manual run, from phase one, is kept there as history.
+The manual tests were run before the AI detector was added and before the screen words were made simpler.
 The check of the current version with the network switched off is in
 [`offline-check-v2.md`](docs/test-results/offline-check-v2.md).
 
@@ -205,7 +230,7 @@ The **Windows and macOS check** on the Actions tab runs the tests and a short ap
 ```
 app.py            dashboard
 dns_monitor/      loading, cleaning, matching, counting rules, beaconing, decision tree,
-                  evaluation, reviews, users, export
+                  AI tunnelling detector, evaluation, reviews, users, export
 scripts/          make the benchmark, train the tree, run the evaluation, make the presentation data
 data/             sample files, saved results (eval_results.json), the saved tree (model/)
 data/final_data/  larger made-up files for the presentation
