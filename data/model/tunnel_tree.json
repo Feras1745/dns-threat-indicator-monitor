@@ -1,0 +1,172 @@
+{
+  "metadata": {
+    "trained_on": "made-up data only",
+    "seed": 42,
+    "devices": 240,
+    "training_groups": 608,
+    "attack_groups": 151,
+    "clues": [
+      "name_count",
+      "avg_length",
+      "avg_entropy"
+    ],
+    "max_depth": 4,
+    "min_examples_per_rule": 5,
+    "trained_on_date": "2026-12-23"
+  },
+  "tree": {
+    "max_depth": 4,
+    "min_samples_split": 2,
+    "feature_names": [
+      "name_count",
+      "avg_length",
+      "avg_entropy"
+    ],
+    "root": {
+      "prediction": "Normal",
+      "counts": {
+        "Tunnelling": 151,
+        "Normal": 457
+      },
+      "gini": 0.3733498528393351,
+      "feature": "avg_length",
+      "threshold": 15.572916666666666,
+      "left": {
+        "prediction": "Normal",
+        "counts": {
+          "Normal": 416,
+          "Tunnelling": 24
+        },
+        "gini": 0.10314049586776863,
+        "feature": "avg_length",
+        "threshold": 8.678571428571429,
+        "left": {
+          "prediction": "Normal",
+          "counts": {
+            "Normal": 300
+          },
+          "gini": 0.0
+        },
+        "right": {
+          "prediction": "Normal",
+          "counts": {
+            "Normal": 116,
+            "Tunnelling": 24
+          },
+          "gini": 0.2840816326530611,
+          "feature": "avg_length",
+          "threshold": 10.458333333333332,
+          "left": {
+            "prediction": "Tunnelling",
+            "counts": {
+              "Tunnelling": 22,
+              "Normal": 1
+            },
+            "gini": 0.08317580340264641,
+            "feature": "name_count",
+            "threshold": 13.0,
+            "left": {
+              "prediction": "Tunnelling",
+              "counts": {
+                "Tunnelling": 4,
+                "Normal": 1
+              },
+              "gini": 0.31999999999999984
+            },
+            "right": {
+              "prediction": "Tunnelling",
+              "counts": {
+                "Tunnelling": 18
+              },
+              "gini": 0.0
+            }
+          },
+          "right": {
+            "prediction": "Normal",
+            "counts": {
+              "Normal": 115,
+              "Tunnelling": 2
+            },
+            "gini": 0.03360362334721323,
+            "feature": "avg_length",
+            "threshold": 10.645833333333332,
+            "left": {
+              "prediction": "Normal",
+              "counts": {
+                "Normal": 3,
+                "Tunnelling": 2
+              },
+              "gini": 0.48
+            },
+            "right": {
+              "prediction": "Normal",
+              "counts": {
+                "Normal": 112
+              },
+              "gini": 0.0
+            }
+          }
+        }
+      },
+      "right": {
+        "prediction": "Tunnelling",
+        "counts": {
+          "Tunnelling": 127,
+          "Normal": 41
+        },
+        "gini": 0.36897675736961455,
+        "feature": "avg_length",
+        "threshold": 36.95,
+        "left": {
+          "prediction": "Tunnelling",
+          "counts": {
+            "Tunnelling": 105,
+            "Normal": 1
+          },
+          "gini": 0.018689925240299,
+          "feature": "avg_length",
+          "threshold": 36.19119318181818,
+          "left": {
+            "prediction": "Tunnelling",
+            "counts": {
+              "Tunnelling": 101
+            },
+            "gini": 0.0
+          },
+          "right": {
+            "prediction": "Tunnelling",
+            "counts": {
+              "Tunnelling": 4,
+              "Normal": 1
+            },
+            "gini": 0.31999999999999984
+          }
+        },
+        "right": {
+          "prediction": "Normal",
+          "counts": {
+            "Normal": 40,
+            "Tunnelling": 22
+          },
+          "gini": 0.4578563995837669,
+          "feature": "avg_entropy",
+          "threshold": 4.007204635837023,
+          "left": {
+            "prediction": "Normal",
+            "counts": {
+              "Normal": 40
+            },
+            "gini": 0.0
+          },
+          "right": {
+            "prediction": "Tunnelling",
+            "counts": {
+              "Tunnelling": 22
+            },
+            "gini": 0.0
+          }
+        }
+      }
+    }
+  }
+}
