@@ -249,7 +249,7 @@ none 0, Low 1, Medium 2, High 3. A missing confidence counts as Medium.
 The tree is a CART tree (Gini impurity, depth 4) written in plain Python in `decision_tree.py`. It is trained by
 `scripts/train_model.py` on the fake benchmark and saved in `data/model/decision_tree.json`.
 
-**Why this priority?** shows the steps of the tree for one finding. A what-if hint says which change would
+**Why this level?** shows the steps of the tree for one finding. A what-if hint says which change would
 lower the priority. The hint never promises a drop below the safety floor. The age of an indicator is
 shown for information only and does not change the priority.
 

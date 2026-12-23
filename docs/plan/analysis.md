@@ -67,7 +67,7 @@ the mean of the five test sets (`data/eval_results.json`).
 
 ## What the analyst does with a finding
 
-1. Start with High, then Medium, then Low. Open **Why this priority?** to see how the priority was set.
+1. Start with High, then Medium, then Low. Open **Why this level?** to see how the priority was set.
 2. Open the finding and read its log lines: which device, when, which query type and what the answer was.
 3. Look for a normal explanation, such as the false alarms above.
 4. Choose a status and write the reason in the note:
