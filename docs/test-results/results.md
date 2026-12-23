@@ -1,5 +1,14 @@
 # Manual test results (current app)
 
+> **Screen words.** These tests were written before the screen words were made simpler. Old name, then new name:
+> Match subdomains of indicators = Also check names under listed domains; Repeated queries = Repeated name: how
+> many times; Different subdomains = Many names: how many; Beaconing: regularity limit (CV) = Timer pattern: limit
+> (CV); Priority method = How to set High, Medium, Low; Indicator list = List of bad domains; Allowlist = Safe
+> list; Review a finding = Check a warning; Why this priority? = Why this level?; Client = Device; Domain
+> contains = Name contains; Match status = Found by; Response code = DNS answer; Review status = Status;
+> Queries per Minute = Questions per minute; exact = Listed domain; suffix = Listed sub-name; frequency =
+> Repeated name; many_subdomains = Many names; beaconing = Timer pattern.
+
 This is the second full manual run, on the current app (version 2). The first run (14 December 2026, phase-one
 app) is kept as history in [`results-first-run.md`](results-first-run.md).
 
