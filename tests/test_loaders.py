@@ -102,3 +102,72 @@ def test_year_outside_range_is_rejected():
 def test_broken_files_give_a_clear_error(data):
     with pytest.raises(ValueError):
         load_logs(io.BytesIO(data))
+
+
+# ---------------------------------------------------------------- threat intelligence columns
+def write_indicators(tmp_path, text):
+    path = tmp_path / "indicators.csv"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_old_two_column_indicator_file_gets_defaults(tmp_path):
+    path = write_indicators(tmp_path, "indicator,description\nbad.test,Fictional\n")
+    indicators, errors = load_indicators(path)
+    assert errors.empty
+    row = indicators.iloc[0]
+    assert (row["source"], row["confidence"], row["severity"], row["date"]) == ("unknown", "Medium", "Medium", "")
+
+
+def test_indicator_file_with_only_the_indicator_column_still_loads(tmp_path):
+    indicators, errors = load_indicators(write_indicators(tmp_path, "indicator\nbad.test\n"))
+    assert errors.empty
+    assert list(indicators["clean_indicator"]) == ["bad.test"]
+    assert indicators.loc[0, "description"] == ""
+
+
+def test_full_threat_intel_columns_are_read(tmp_path):
+    path = write_indicators(
+        tmp_path,
+        "indicator,description,source,confidence,severity,date\n"
+        "bad.test,Fictional,class-lab,HIGH,low,2026-12-01\n",
+    )
+    indicators, errors = load_indicators(path)
+    assert errors.empty
+    row = indicators.iloc[0]
+    # Levels are accepted in any letter case and stored the same way every time.
+    assert (row["source"], row["confidence"], row["severity"], row["date"]) == (
+        "class-lab", "High", "Low", "2026-12-01")
+
+
+def test_bad_confidence_severity_and_date_reject_only_that_row(tmp_path):
+    path = write_indicators(
+        tmp_path,
+        "indicator,description,source,confidence,severity,date\n"
+        "good.test,ok,lab,high,high,2026-12-01\n"
+        "bad-conf.test,x,lab,certain,high,2026-12-01\n"
+        "bad-sev.test,x,lab,high,huge,2026-12-01\n"
+        "bad-date.test,x,lab,high,high,01/12/2026\n"
+        "bad-day.test,x,lab,high,high,2026-02-31\n",
+    )
+    indicators, errors = load_indicators(path)
+    assert list(indicators["clean_indicator"]) == ["good.test"]
+    assert list(errors["row_no"]) == [3, 4, 5, 6]
+    reasons = list(errors["reason"])
+    assert reasons[0].startswith("Invalid confidence: 'certain'")
+    assert reasons[1].startswith("Invalid severity: 'huge'")
+    assert reasons[2].startswith("Invalid date: '01/12/2026'")
+    assert reasons[3].startswith("Invalid date: '2026-02-31'")
+
+
+def test_intel_columns_do_not_break_the_dot_and_duplicate_rules(tmp_path):
+    path = write_indicators(
+        tmp_path,
+        "indicator,description,source,confidence,severity,date\n"
+        "test,one part,lab,high,high,2026-12-01\n"
+        "bad.test,first,lab,high,high,2026-12-01\n"
+        "BAD.test,again,lab,low,low,2026-12-02\n",
+    )
+    indicators, errors = load_indicators(path)
+    assert list(indicators["clean_indicator"]) == ["bad.test"]
+    assert [reason.split(":")[0] for reason in errors["reason"]] == ["Indicator needs a dot", "Duplicate indicator"]

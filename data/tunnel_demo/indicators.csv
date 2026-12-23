@@ -1,0 +1,3 @@
+indicator,description
+bad.test,Fictional test indicator
+malware-c2.example,Fictional command-and-control indicator

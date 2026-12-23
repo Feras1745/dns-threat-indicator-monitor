@@ -5,7 +5,7 @@
 - `dns_monitor/cleaning.py`: puts every domain into one standard form before matching.
 - `tests/test_cleaning.py`: tests for the cleaning rules.
 - `data/`: nine made-up CSV files. Some are correct and some are broken on purpose.
-- `docs/test-results/`: the manual tests, screenshots and backup video.
+- `docs/test-results/`: the first manual run (14 December 2026) and its screenshots. It is kept as history in `results-first-run.md`.
 
 ## How cleaning works
 

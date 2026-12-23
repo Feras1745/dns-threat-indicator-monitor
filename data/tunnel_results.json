@@ -1,0 +1,504 @@
+{
+  "generated_on": "2026-12-23",
+  "data": "made-up (synthetic) only",
+  "split_seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "development": {
+    "old_rule": {
+      "precision": 0.17107400535971964,
+      "recall": 0.24467773361390383,
+      "f1": 0.20083834552861102,
+      "false_alarms_per_100_safe": 38.08177037933135,
+      "extra_false_alarms_per_100_safe": 0.0
+    },
+    "daily_count": {
+      "precision": 0.4681997950001719,
+      "recall": 0.5433493102642039,
+      "f1": 0.5007675676527736,
+      "false_alarms_per_100_safe": 19.59311104189153,
+      "extra_false_alarms_per_100_safe": 5.528149108636914
+    },
+    "tree_3_clues": {
+      "precision": 0.9465596441446444,
+      "recall": 0.9863492063492063,
+      "f1": 0.9659704703107811,
+      "false_alarms_per_100_safe": 1.7396440664733348,
+      "extra_false_alarms_per_100_safe": 1.2907116175408857
+    },
+    "tree_3_plus_total": {
+      "precision": 0.9547566313347045,
+      "recall": 0.9724603174603175,
+      "f1": 0.9634650864565235,
+      "false_alarms_per_100_safe": 1.4693737962030644,
+      "extra_false_alarms_per_100_safe": 1.0204413472706155
+    },
+    "tree_3_plus_timing": {
+      "precision": 0.9418417903056066,
+      "recall": 0.9774603174603175,
+      "f1": 0.9592337287914309,
+      "false_alarms_per_100_safe": 1.8825012093304776,
+      "extra_false_alarms_per_100_safe": 1.5764259032551715
+    },
+    "tree_all_5": {
+      "precision": 0.9262357078137808,
+      "recall": 0.9485714285714286,
+      "f1": 0.9371335192082667,
+      "false_alarms_per_100_safe": 2.287906614735883,
+      "extra_false_alarms_per_100_safe": 1.5764259032551715
+    }
+  },
+  "chosen": "tree_3_clues",
+  "clues": [
+    "name_count",
+    "avg_length",
+    "avg_entropy"
+  ],
+  "daily_count_limit": 16,
+  "training_groups": 608,
+  "attack_groups": 151,
+  "final_groups": 602,
+  "final_attack_groups": 165,
+  "final": {
+    "old_rule": {
+      "precision": 0.17857142857142858,
+      "recall": 0.24242424242424243,
+      "f1": 0.20565552699228792,
+      "false_alarms_per_100_safe": 42.10526315789474,
+      "extra_false_alarms_per_100_safe": 0.0,
+      "tp": 40,
+      "fp": 184,
+      "fn": 125,
+      "safe_groups": 437,
+      "scenarios": {
+        "fast_tunnel": {
+          "groups": 40,
+          "flagged": 40
+        },
+        "slow_tunnel": {
+          "groups": 40,
+          "flagged": 0
+        },
+        "short_piece_tunnel": {
+          "groups": 26,
+          "flagged": 0
+        },
+        "few_names_tunnel": {
+          "groups": 18,
+          "flagged": 0
+        },
+        "word_tunnel": {
+          "groups": 22,
+          "flagged": 0
+        },
+        "timer_tunnel": {
+          "groups": 19,
+          "flagged": 0
+        },
+        "service_names": {
+          "groups": 85,
+          "flagged": 0
+        },
+        "numbered_cdn": {
+          "groups": 92,
+          "flagged": 92
+        },
+        "random_name_cdn": {
+          "groups": 58,
+          "flagged": 35
+        },
+        "security_lookup": {
+          "groups": 29,
+          "flagged": 0
+        },
+        "numbered_timer": {
+          "groups": 27,
+          "flagged": 0
+        },
+        "word_pairs": {
+          "groups": 42,
+          "flagged": 0
+        },
+        "mistyped_names": {
+          "groups": 47,
+          "flagged": 9
+        },
+        "busy_numbered_cdn": {
+          "groups": 36,
+          "flagged": 36
+        },
+        "busy_random_cdn": {
+          "groups": 21,
+          "flagged": 12
+        }
+      }
+    },
+    "daily_count": {
+      "precision": 0.5613207547169812,
+      "recall": 0.7212121212121212,
+      "f1": 0.6312997347480106,
+      "false_alarms_per_100_safe": 21.28146453089245,
+      "extra_false_alarms_per_100_safe": 8.009153318077804,
+      "tp": 119,
+      "fp": 93,
+      "fn": 46,
+      "safe_groups": 437,
+      "scenarios": {
+        "fast_tunnel": {
+          "groups": 40,
+          "flagged": 36
+        },
+        "slow_tunnel": {
+          "groups": 40,
+          "flagged": 31
+        },
+        "short_piece_tunnel": {
+          "groups": 26,
+          "flagged": 17
+        },
+        "few_names_tunnel": {
+          "groups": 18,
+          "flagged": 0
+        },
+        "word_tunnel": {
+          "groups": 22,
+          "flagged": 19
+        },
+        "timer_tunnel": {
+          "groups": 19,
+          "flagged": 16
+        },
+        "service_names": {
+          "groups": 85,
+          "flagged": 0
+        },
+        "numbered_cdn": {
+          "groups": 92,
+          "flagged": 0
+        },
+        "random_name_cdn": {
+          "groups": 58,
+          "flagged": 20
+        },
+        "security_lookup": {
+          "groups": 29,
+          "flagged": 10
+        },
+        "numbered_timer": {
+          "groups": 27,
+          "flagged": 6
+        },
+        "word_pairs": {
+          "groups": 42,
+          "flagged": 0
+        },
+        "mistyped_names": {
+          "groups": 47,
+          "flagged": 0
+        },
+        "busy_numbered_cdn": {
+          "groups": 36,
+          "flagged": 36
+        },
+        "busy_random_cdn": {
+          "groups": 21,
+          "flagged": 21
+        }
+      }
+    },
+    "ai_alone": {
+      "precision": 0.9875,
+      "recall": 0.9575757575757575,
+      "f1": 0.9723076923076923,
+      "false_alarms_per_100_safe": 0.4576659038901602,
+      "extra_false_alarms_per_100_safe": 0.4576659038901602,
+      "tp": 158,
+      "fp": 2,
+      "fn": 7,
+      "safe_groups": 437,
+      "scenarios": {
+        "fast_tunnel": {
+          "groups": 40,
+          "flagged": 37
+        },
+        "slow_tunnel": {
+          "groups": 40,
+          "flagged": 39
+        },
+        "short_piece_tunnel": {
+          "groups": 26,
+          "flagged": 23
+        },
+        "few_names_tunnel": {
+          "groups": 18,
+          "flagged": 18
+        },
+        "word_tunnel": {
+          "groups": 22,
+          "flagged": 22
+        },
+        "timer_tunnel": {
+          "groups": 19,
+          "flagged": 19
+        },
+        "service_names": {
+          "groups": 85,
+          "flagged": 0
+        },
+        "numbered_cdn": {
+          "groups": 92,
+          "flagged": 0
+        },
+        "random_name_cdn": {
+          "groups": 58,
+          "flagged": 1
+        },
+        "security_lookup": {
+          "groups": 29,
+          "flagged": 1
+        },
+        "numbered_timer": {
+          "groups": 27,
+          "flagged": 0
+        },
+        "word_pairs": {
+          "groups": 42,
+          "flagged": 0
+        },
+        "mistyped_names": {
+          "groups": 47,
+          "flagged": 0
+        },
+        "busy_numbered_cdn": {
+          "groups": 36,
+          "flagged": 0
+        },
+        "busy_random_cdn": {
+          "groups": 21,
+          "flagged": 0
+        }
+      }
+    },
+    "app_old_rule_plus_ai": {
+      "precision": 0.46397694524495675,
+      "recall": 0.9757575757575757,
+      "f1": 0.62890625,
+      "false_alarms_per_100_safe": 42.5629290617849,
+      "extra_false_alarms_per_100_safe": 0.4576659038901602,
+      "tp": 161,
+      "fp": 186,
+      "fn": 4,
+      "safe_groups": 437,
+      "scenarios": {
+        "fast_tunnel": {
+          "groups": 40,
+          "flagged": 40
+        },
+        "slow_tunnel": {
+          "groups": 40,
+          "flagged": 39
+        },
+        "short_piece_tunnel": {
+          "groups": 26,
+          "flagged": 23
+        },
+        "few_names_tunnel": {
+          "groups": 18,
+          "flagged": 18
+        },
+        "word_tunnel": {
+          "groups": 22,
+          "flagged": 22
+        },
+        "timer_tunnel": {
+          "groups": 19,
+          "flagged": 19
+        },
+        "service_names": {
+          "groups": 85,
+          "flagged": 0
+        },
+        "numbered_cdn": {
+          "groups": 92,
+          "flagged": 92
+        },
+        "random_name_cdn": {
+          "groups": 58,
+          "flagged": 36
+        },
+        "security_lookup": {
+          "groups": 29,
+          "flagged": 1
+        },
+        "numbered_timer": {
+          "groups": 27,
+          "flagged": 0
+        },
+        "word_pairs": {
+          "groups": 42,
+          "flagged": 0
+        },
+        "mistyped_names": {
+          "groups": 47,
+          "flagged": 9
+        },
+        "busy_numbered_cdn": {
+          "groups": 36,
+          "flagged": 36
+        },
+        "busy_random_cdn": {
+          "groups": 21,
+          "flagged": 12
+        }
+      }
+    }
+  },
+  "original_benchmark": {
+    "harmless_cdn_subdomains": {
+      "groups": 55,
+      "old_rule": 55,
+      "ai": 0
+    },
+    "benign_mistyped_names": {
+      "groups": 39,
+      "old_rule": 39,
+      "ai": 0
+    },
+    "dns_tunneling": {
+      "groups": 32,
+      "old_rule": 30,
+      "ai": 0
+    }
+  },
+  "clue_importance": {
+    "Different names": 0.0014139481906333886,
+    "Average hidden length": 0.8703678108666251,
+    "Randomness (entropy)": 0.1282182409427415
+  },
+  "blind_spots_percent_flagged": {
+    "hex": {
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 100,
+      "10": 100,
+      "11": 0,
+      "12": 0,
+      "13": 0,
+      "14": 0,
+      "15": 0,
+      "16": 100,
+      "17": 100,
+      "18": 100,
+      "19": 100,
+      "20": 100,
+      "21": 100,
+      "22": 100,
+      "23": 100,
+      "24": 100,
+      "25": 100,
+      "26": 100,
+      "27": 100,
+      "28": 100,
+      "29": 100,
+      "30": 100,
+      "31": 100,
+      "32": 100,
+      "33": 100,
+      "34": 100,
+      "35": 100,
+      "36": 100,
+      "37": 0,
+      "38": 0,
+      "39": 0,
+      "40": 0,
+      "41": 0,
+      "42": 0,
+      "43": 0,
+      "44": 0,
+      "45": 0,
+      "46": 0,
+      "47": 0,
+      "48": 0,
+      "49": 0,
+      "50": 0,
+      "51": 0,
+      "52": 0,
+      "53": 0,
+      "54": 0,
+      "55": 0,
+      "56": 0,
+      "57": 0,
+      "58": 0,
+      "59": 0,
+      "60": 0
+    },
+    "base32": {
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 100,
+      "10": 100,
+      "11": 0,
+      "12": 0,
+      "13": 0,
+      "14": 0,
+      "15": 0,
+      "16": 100,
+      "17": 100,
+      "18": 100,
+      "19": 100,
+      "20": 100,
+      "21": 100,
+      "22": 100,
+      "23": 100,
+      "24": 100,
+      "25": 100,
+      "26": 100,
+      "27": 100,
+      "28": 100,
+      "29": 100,
+      "30": 100,
+      "31": 100,
+      "32": 100,
+      "33": 100,
+      "34": 100,
+      "35": 100,
+      "36": 100,
+      "37": 100,
+      "38": 100,
+      "39": 100,
+      "40": 100,
+      "41": 100,
+      "42": 100,
+      "43": 100,
+      "44": 100,
+      "45": 100,
+      "46": 100,
+      "47": 100,
+      "48": 100,
+      "49": 100,
+      "50": 100,
+      "51": 100,
+      "52": 100,
+      "53": 100,
+      "54": 100,
+      "55": 100,
+      "56": 100,
+      "57": 100,
+      "58": 100,
+      "59": 100,
+      "60": 100
+    }
+  }
+}

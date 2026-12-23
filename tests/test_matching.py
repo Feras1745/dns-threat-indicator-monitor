@@ -93,3 +93,22 @@ def test_no_match_gives_empty_table_with_columns():
     findings = match_indicators(logs, indicators)
     assert findings.empty
     assert list(findings.columns) == FINDING_COLUMNS
+
+
+def test_allowlist_also_hides_beaconing_but_never_an_indicator_match():
+    from dns_monitor.matching import ALLOWLIST_HIDES
+    assert ALLOWLIST_HIDES == ["frequency", "many_subdomains", "beaconing", "ai_tunnelling"]
+    rows = [("beaconing", "mail.example"), ("beaconing", "evil.test"),
+            ("exact", "mail.example"), ("suffix", "mail.example")]
+    findings = pd.DataFrame([
+        {"finding_id": f"{m}|{d}", "method": m, "client_ip": "192.0.2.1", "domain": d,
+         "timestamp": pd.Timestamp("2026-12-01 10:00:00"), "indicator": "", "count": 5,
+         "row_numbers": "2", "response_code": "NOERROR",
+         "explanation": "Review needed; this is not proof of compromise."}
+        for m, d in rows
+    ], columns=FINDING_COLUMNS)
+    kept, removed = apply_allowlist(findings, {"mail.example"})
+    # The allowlisted beacon is hidden. The other beacon, and both indicator matches, stay.
+    assert list(removed["method"]) == ["beaconing"] and list(removed["domain"]) == ["mail.example"]
+    assert sorted(zip(kept["method"], kept["domain"])) == [
+        ("beaconing", "evil.test"), ("exact", "mail.example"), ("suffix", "mail.example")]

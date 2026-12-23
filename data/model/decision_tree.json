@@ -1,0 +1,149 @@
+{
+  "metadata": {
+    "trained_on": "synthetic benchmark (fake data only)",
+    "seed": 42,
+    "devices": 120,
+    "dns_rows": 50803,
+    "training_findings": 531,
+    "tree_depth": 4,
+    "cv_cut_off": 0.2481,
+    "cv_cut_off_f1": 0.5275,
+    "trained_on_date": "2026-12-21"
+  },
+  "feature_names": [
+    "exact_match",
+    "suffix_match",
+    "repeated_count",
+    "distinct_subdomains",
+    "inter_arrival_cv",
+    "indicator_confidence",
+    "nxdomain_ratio"
+  ],
+  "tree": {
+    "max_depth": 4,
+    "min_samples_split": 2,
+    "feature_names": [
+      "exact_match",
+      "suffix_match",
+      "repeated_count",
+      "distinct_subdomains",
+      "inter_arrival_cv",
+      "indicator_confidence",
+      "nxdomain_ratio"
+    ],
+    "root": {
+      "prediction": "High",
+      "counts": {
+        "High": 324,
+        "Low": 183,
+        "Medium": 24
+      },
+      "gini": 0.5068786108717163,
+      "feature": "indicator_confidence",
+      "threshold": 0.5,
+      "left": {
+        "prediction": "Low",
+        "counts": {
+          "Low": 183,
+          "High": 31,
+          "Medium": 24
+        },
+        "gini": 0.3816467763576018,
+        "feature": "nxdomain_ratio",
+        "threshold": 0.03125,
+        "left": {
+          "prediction": "Low",
+          "counts": {
+            "Low": 144,
+            "Medium": 6
+          },
+          "gini": 0.07679999999999998,
+          "feature": "inter_arrival_cv",
+          "threshold": 0.21541483648630083,
+          "left": {
+            "prediction": "Low",
+            "counts": {
+              "Low": 28,
+              "Medium": 6
+            },
+            "gini": 0.2906574394463668,
+            "feature": "inter_arrival_cv",
+            "threshold": 0.20543665657896654,
+            "left": {
+              "prediction": "Low",
+              "counts": {
+                "Low": 28,
+                "Medium": 4
+              },
+              "gini": 0.21875
+            },
+            "right": {
+              "prediction": "Medium",
+              "counts": {
+                "Medium": 2
+              },
+              "gini": 0.0
+            }
+          },
+          "right": {
+            "prediction": "Low",
+            "counts": {
+              "Low": 116
+            },
+            "gini": 0.0
+          }
+        },
+        "right": {
+          "prediction": "Low",
+          "counts": {
+            "Low": 39,
+            "High": 31,
+            "Medium": 18
+          },
+          "gini": 0.6376549586776858,
+          "feature": "distinct_subdomains",
+          "threshold": 2.5,
+          "left": {
+            "prediction": "Medium",
+            "counts": {
+              "Medium": 18
+            },
+            "gini": 0.0
+          },
+          "right": {
+            "prediction": "Low",
+            "counts": {
+              "Low": 39,
+              "High": 31
+            },
+            "gini": 0.4934693877551021,
+            "feature": "repeated_count",
+            "threshold": 8.5,
+            "left": {
+              "prediction": "Low",
+              "counts": {
+                "Low": 39,
+                "High": 18
+              },
+              "gini": 0.43213296398891965
+            },
+            "right": {
+              "prediction": "High",
+              "counts": {
+                "High": 13
+              },
+              "gini": 0.0
+            }
+          }
+        }
+      },
+      "right": {
+        "prediction": "High",
+        "counts": {
+          "High": 293
+        },
+        "gini": 0.0
+      }
+    }
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "metadata": {
+    "generated_on": "2026-12-21",
+    "data": "synthetic benchmark (fake data only)",
+    "benchmark_seed": 42,
+    "split_seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "test_share": 0.3,
+    "devices": 120,
+    "dns_rows": 50803,
+    "entities": 1958,
+    "malicious_entities": 133,
+    "unlabelled_findings": 0,
+    "cv_cut_off_mean": 0.26260118018574613,
+    "cv_cut_off_std": 0.05069522577681123
+  },
+  "overall": {
+    "old": {
+      "accuracy": {
+        "mean": 0.9280363719565706,
+        "std": 0.005333343560657495
+      },
+      "precision": {
+        "mean": 0.4554114774114774,
+        "std": 0.035715331794370794
+      },
+      "recall": {
+        "mean": 0.8942735498656551,
+        "std": 0.0274789929357071
+      },
+      "f1": {
+        "mean": 0.6025515231981291,
+        "std": 0.02932770803453327
+      },
+      "false_positive_rate": {
+        "mean": 0.06974391417384114,
+        "std": 0.006979757641645763
+      },
+      "false_negative_rate": {
+        "mean": 0.10572645013434487,
+        "std": 0.027478992935707117
+      },
+      "tp": {
+        "mean": 32,
+        "std": 2.0
+      },
+      "fp": {
+        "mean": 38.4,
+        "std": 3.9115214431215892
+      },
+      "tn": {
+        "mean": 512.2,
+        "std": 12.637246535539298
+      },
+      "fn": {
+        "mean": 3.8,
+        "std": 1.0954451150103321
+      },
+      "alert_findings": {
+        "mean": 129.4,
+        "std": 13.446189051177289
+      },
+      "alert_entities": {
+        "mean": 70.4,
+        "std": 3.646916505762094
+      }
+    },
+    "new": {
+      "accuracy": {
+        "mean": 0.9785902748648865,
+        "std": 0.004392368956902587
+      },
+      "precision": {
+        "mean": 0.9291793033728518,
+        "std": 0.06970742756423866
+      },
+      "recall": {
+        "mean": 0.7053026710921447,
+        "std": 0.05303462621975282
+      },
+      "f1": {
+        "mean": 0.8002231759919614,
+        "std": 0.04367084367670297
+      },
+      "false_positive_rate": {
+        "mean": 0.003579146015281952,
+        "std": 0.0035508001616003947
+      },
+      "false_negative_rate": {
+        "mean": 0.2946973289078552,
+        "std": 0.053034626219752815
+      },
+      "tp": {
+        "mean": 25.2,
+        "std": 1.7888543819998317
+      },
+      "fp": {
+        "mean": 2,
+        "std": 2.0
+      },
+      "tn": {
+        "mean": 548.6,
+        "std": 11.326958991715296
+      },
+      "fn": {
+        "mean": 10.6,
+        "std": 2.3021728866442674
+      },
+      "alert_findings": {
+        "mean": 86.2,
+        "std": 12.949903474543738
+      },
+      "alert_entities": {
+        "mean": 27.2,
+        "std": 2.280350850198276
+      }
+    }
+  },
+  "per_scenario": {
+    "normal_browsing": {
+      "malicious": 0,
+      "entities": 1814,
+      "old_alerted": 0,
+      "old_rate": 0.0,
+      "new_alerted": 0,
+      "new_rate": 0.0
+    },
+    "near_miss_benign": {
+      "malicious": 0,
+      "entities": 540,
+      "old_alerted": 0,
+      "old_rate": 0.0,
+      "new_alerted": 0,
+      "new_rate": 0.0
+    },
+    "benign_periodic_poll": {
+      "malicious": 0,
+      "entities": 138,
+      "old_alerted": 52,
+      "old_rate": 0.37681159420289856,
+      "new_alerted": 10,
+      "new_rate": 0.07246376811594203
+    },
+    "harmless_cdn_subdomains": {
+      "malicious": 0,
+      "entities": 88,
+      "old_alerted": 78,
+      "old_rate": 0.8863636363636364,
+      "new_alerted": 0,
+      "new_rate": 0.0
+    },
+    "harmless_updater_burst": {
+      "malicious": 0,
+      "entities": 100,
+      "old_alerted": 3,
+      "old_rate": 0.03,
+      "new_alerted": 0,
+      "new_rate": 0.0
+    },
+    "benign_mistyped_names": {
+      "malicious": 0,
+      "entities": 73,
+      "old_alerted": 59,
+      "old_rate": 0.8082191780821918,
+      "new_alerted": 0,
+      "new_rate": 0.0
+    },
+    "slow_robotic_beaconing": {
+      "malicious": 1,
+      "entities": 45,
+      "old_alerted": 27,
+      "old_rate": 0.6,
+      "new_alerted": 22,
+      "new_rate": 0.4888888888888889
+    },
+    "dns_tunneling": {
+      "malicious": 1,
+      "entities": 46,
+      "old_alerted": 45,
+      "old_rate": 0.9782608695652174,
+      "new_alerted": 16,
+      "new_rate": 0.34782608695652173
+    },
+    "exact_indicator_hit": {
+      "malicious": 1,
+      "entities": 49,
+      "old_alerted": 49,
+      "old_rate": 1.0,
+      "new_alerted": 49,
+      "new_rate": 1.0
+    },
+    "suffix_indicator_hit": {
+      "malicious": 1,
+      "entities": 39,
+      "old_alerted": 39,
+      "old_rate": 1.0,
+      "new_alerted": 39,
+      "new_rate": 1.0
+    }
+  },
+  "feature_importance": {
+    "exact_match": 0.0,
+    "suffix_match": 0.0,
+    "repeated_count": 0.050035499834572186,
+    "distinct_subdomains": 0.09425519898834225,
+    "inter_arrival_cv": 0.015007050549969416,
+    "indicator_confidence": 0.7425560735320768,
+    "nxdomain_ratio": 0.09814617709503941
+  },
+  "performance": {
+    "dns_rows": 50803,
+    "findings": 535,
+    "cpu_seconds": 4.896256321999999,
+    "wall_seconds": 4.967356566000035,
+    "rules_wall_seconds": 3.8939808710000534,
+    "rows_per_second": 10227.371304031256,
+    "peak_memory_mb": 21.38821792602539,
+    "scoring_ms_per_finding": 6.840992240458267
+  }
+}
