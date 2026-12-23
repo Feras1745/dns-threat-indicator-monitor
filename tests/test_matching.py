@@ -97,7 +97,7 @@ def test_no_match_gives_empty_table_with_columns():
 
 def test_allowlist_also_hides_beaconing_but_never_an_indicator_match():
     from dns_monitor.matching import ALLOWLIST_HIDES
-    assert ALLOWLIST_HIDES == ["frequency", "many_subdomains", "beaconing"]
+    assert ALLOWLIST_HIDES == ["frequency", "many_subdomains", "beaconing", "ai_tunnelling"]
     rows = [("beaconing", "mail.example"), ("beaconing", "evil.test"),
             ("exact", "mail.example"), ("suffix", "mail.example")]
     findings = pd.DataFrame([
