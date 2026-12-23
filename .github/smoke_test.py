@@ -38,13 +38,13 @@ def check_app():
         page.get_by_role("textbox", name="Username", exact=True).fill("manager")
         page.get_by_role("textbox", name="Password", exact=True).fill(password)
         page.get_by_role("button", name="Create account", exact=True).click()
-        page.get_by_text("Upload a DNS log and an indicator file to start.").wait_for()
+        page.get_by_text("Upload a DNS log and a list of bad domains to start.").wait_for()
 
         for position, name in enumerate(["dns_log_sample.csv", "indicators.csv"]):
             page.locator("input[type=file]").nth(position).set_input_files(REPO / "data" / name)
             page.wait_for_timeout(2000)
 
-        button = page.get_by_role("button", name="Download findings (CSV)")
+        button = page.get_by_role("button", name="Download warnings (CSV)")
         button.wait_for()
         with page.expect_download() as download:
             button.click()
