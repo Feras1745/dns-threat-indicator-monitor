@@ -168,8 +168,8 @@ def add_ai_tunnelling(findings, logs, allowlist, indicators, model_kind=tunnelli
     """Add the AI warnings to the other warnings.
 
     The AI only adds. It never removes a warning and never lowers a level.
-    - The "many names" rule already warned about this device and domain:
-      mark that warning, and make it at least Medium. No second warning.
+    - The "many names" rule already warned about some of the same log rows (same device
+      and domain): mark that warning, and make it at least Medium. No second warning.
     - Otherwise: add a new Medium warning.
     Returns (all warnings, AI warnings hidden by the safe list).
     """
@@ -182,10 +182,14 @@ def add_ai_tunnelling(findings, logs, allowlist, indicators, model_kind=tunnelli
 
     new_rows = []
     for _, ai in found.iterrows():
-        same = result.index[(result["method"] == "many_subdomains")
-                            & (result["client_ip"] == ai["client_ip"])
-                            & (result["domain"] == ai["domain"])]
-        if len(same) == 0:
+        candidates = result.index[(result["method"] == "many_subdomains")
+                                  & (result["client_ip"] == ai["client_ip"])
+                                  & (result["domain"] == ai["domain"])]
+        # The AI judged one day. A warning from another day must not take its place.
+        ai_rows = set(ai["row_numbers"].split(";"))
+        same = [index for index in candidates
+                if ai_rows.intersection(result.at[index, "row_numbers"].split(";"))]
+        if not same:
             new_rows.append(ai.to_dict())
             continue
         for index in same:

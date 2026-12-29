@@ -39,6 +39,7 @@ saved results.
 | Check files | `load_indicators(file)` | Suspicious domains and rejected rows | Adam |
 | Check files | `load_allowlist(file)` | Trusted domains and rejected rows | Adam |
 | Clean | `clean_domain(text)` | The clean domain, or `None` if not valid | Abdelrahman |
+| Clean | `clean_log_domain(text)` | The same for a DNS log row, where symbols before the main domain are allowed | Team |
 | Detect | `match_indicators(logs, indicators, use_suffix)` | Exact and suffix findings | Adam |
 | Detect | `detect_frequency(logs, threshold, window_minutes)` | Repeated query findings | Feras |
 | Detect | `detect_many_subdomains(logs, threshold, window_minutes)` | Many subdomain findings | Feras |
@@ -71,7 +72,7 @@ All input files are CSV files saved as UTF-8. All sample data is made up.
 |---|---|---|---|---|
 | `timestamp` | When the query happened | Date and time | `YYYY-MM-DD HH:MM:SS`, years 1970 to 2100 | `2026-12-01 10:00:05` |
 | `client_ip` | The device that asked | Text | An IPv4 or IPv6 address | `192.0.2.10` |
-| `queried_domain` | The domain it asked for | Text | A valid domain | `A.Bad.Test.` |
+| `queried_domain` | The domain it asked for | Text | A valid domain. The parts before the main domain may also hold symbols |  `A.Bad.Test.` |
 | `query_type` | The kind of record asked for | Text | Anything but empty | `A` |
 | `response_code` | The server's answer | Text | Anything but empty | `NXDOMAIN` |
 
@@ -249,8 +250,8 @@ this check looks at a whole day.
 Each tree learns from its own random sample of the training cases and looks at one random clue at each
 question. The trees are at most 8 questions deep (`scripts/train_tunnel_model.py`, seed 42).
 
-The detector only adds. If `many_subdomains` already warned about the same device and domain, that warning
-is marked and raised to at least Medium. If not, a new Medium warning is added. It never removes a warning
+The detector only adds. If a `many_subdomains` warning for the same device and domain was made from the same
+log lines, that warning is marked and raised to at least Medium. If not, a new Medium warning is added. It never removes a warning
 or lowers a level. It misses short hidden pieces, and it learned from made-up data only.
 
 ### Trusted domains

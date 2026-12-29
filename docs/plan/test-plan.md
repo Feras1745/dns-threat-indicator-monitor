@@ -133,12 +133,13 @@ Only the speed numbers change.
 
 ## Automated tests
 
-Run `python -m pytest`. There are 196 tests, with one test file for each module.
+Run `python -m pytest`. There are 214 tests, with one test file for each module.
 
 | Test file | Tests | What it checks |
 |---|---|---|
-| `test_loaders.py` | 19 | Reading files, missing columns, empty files, bad rows and threat intelligence columns |
-| `test_cleaning.py` | 16 | Cleaning domains and rejecting invalid ones |
+| `test_app.py` | 1 | The screen shows text from a file as plain text, never as a link or picture |
+| `test_loaders.py` | 20 | Reading files, missing columns, empty files, empty lines, bad rows and threat intelligence columns |
+| `test_cleaning.py` | 29 | Cleaning domains, symbols in DNS log names and rejecting invalid ones |
 | `test_matching.py` | 7 | Exact and suffix matches, trusted domains and priority |
 | `test_frequency.py` | 12 | The repeated queries rule, on both sides of its limits |
 | `test_subdomains.py` | 12 | The many subdomains rule, including reverse lookups |
@@ -153,6 +154,6 @@ Run `python -m pytest`. There are 196 tests, with one test file for each module.
 | `test_export.py` | 16 | The CSV download and the summary, including counts by priority |
 | `test_users.py` | 9 | Accounts, sign-in and the activity log |
 | `test_random_forest.py` | 8 | Building and saving the forest, the votes for High, Medium, Low, and that every what-if hint is true |
-| `test_tunnelling.py` | 27 | The three clues, the vote of the forest or the single tree, the warnings, the fake data and the trusted list |
+| `test_tunnelling.py` | 30 | The three clues, the vote of the forest or the single tree, the warnings, the fake data and the trusted list |
 
 The app screen itself is checked by a short smoke test (`.github/smoke_test.py`) on Windows and macOS.

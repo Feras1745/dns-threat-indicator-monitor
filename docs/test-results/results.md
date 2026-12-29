@@ -1,6 +1,6 @@
 # Manual test results (current app)
 
-Date: 28 December 2026
+Date: 29 December 2026
 App version: the final code, with the random forest for High, Medium, Low and for the AI tunnelling detector.
 Setup: Python 3.13, Streamlit 1.68.0, a fresh `reviews.db`, and only fake data (`.test` and `.example` names,
 documentation IP addresses).
@@ -63,23 +63,36 @@ With this setup the app starts with 5 warnings, 19 good rows and 3 bad rows ([st
 
 | Check | How | What should happen | What happened | Pass / Fail |
 |---|---|---|---|---|
-| Speed | Load two made-up logs of 10,000 lines (60 devices) in the browser, three times each | Shown in less than 10 seconds | 2.6 to 5.1 s ([picture](v2/quality-speed.png)) | Pass |
+| Speed | Load two made-up logs of 10,000 lines (60 devices) in the browser, three times each | Shown in less than 10 seconds | 2.9 to 4.8 s ([picture](v2/quality-speed.png)) | Pass |
 | No clickable domains | Load the final_data files and list every link and picture on the Dashboard, AI panel, Evaluation and Activity log | No domain is a link | No link holds any of the 51 domains of the data ([picture](v2/quality-no-links.png)) | Pass |
 | No password in the code | Search the code and data for password, secret, token and API key | No password is written in the code | Only code that reads, checks or hashes a typed password, or makes a random test password | Pass |
-| Offline | Fresh copy, new environment, network switched off ([details](offline-check-v2.md)) | Tests and app start work | 196 tests passed and the start-up check passed | Pass |
+| Offline | Fresh copy, new environment, network switched off ([details](offline-check-v2.md)) | Tests and app start work | 214 tests passed and the start-up check passed | Pass |
 | Windows and macOS | GitHub Actions on the final code | Passes on both | Not run on the final code yet | Pending |
 
-Speed of the analysis alone (without the browser, five runs each, random forest): 10,000 lines took 1.5 to
+Speed of the analysis alone (without the browser, five runs each, random forest, measured on 28 December): 10,000 lines took 1.5 to
 3.2 s with the AI detector and 1.5 to 3.3 s without it. 50,803 lines took 5.7 to 9.0 s with it and 5.3 to 6.2 s
 without it.
 
 ## Automated tests
 
-- `python -m pytest`: 196 passed (full list in [`pytest-output-v2.txt`](pytest-output-v2.txt)).
+- `python -m pytest`: 214 passed (full list in [`pytest-output-v2.txt`](pytest-output-v2.txt)).
 
 ## Failures sent to code owners
 
 No test failed.
+
+## Last review (29 December 2026)
+
+A last review of the code found four small problems. All are fixed, and the fixes have their own automated tests.
+
+| Problem | Fix |
+|---|---|
+| The `source` text of the list of bad domains could turn into a link or a picture under **Why this level?** | The line is now shown as plain text |
+| An AI detector warning could be joined to a Many names warning of another day, and its chart counted all days | The two are joined only when they come from the same log lines. The chart shows the judged day only |
+| Log lines with symbols in the name (seen in files made from captures) were rejected as bad rows | Such names are now read in the DNS log. The list of bad domains and the safe list stay strict |
+| Empty lines were counted as bad rows | Empty lines are now ignored. Line numbers do not change |
+
+The manual tests, the offline check and the quality checks on this page were run again after these fixes.
 
 ## Still open
 

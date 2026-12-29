@@ -2,28 +2,35 @@
 platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
 rootdir: .
 plugins: anyio-4.16.0
-collected 196 items
+collected 214 items
 
+tests/test_app.py .                                                      [  0%]
 tests/test_beaconing.py ........                                         [  4%]
-tests/test_benchmark.py ........                                         [  8%]
+tests/test_benchmark.py ........                                         [  7%]
 tests/test_charts.py .......                                             [ 11%]
-tests/test_cleaning.py ................                                  [ 19%]
-tests/test_decision_tree.py .......                                      [ 23%]
-tests/test_evaluation.py .........                                       [ 28%]
-tests/test_export.py ................                                    [ 36%]
-tests/test_frequency.py ............                                     [ 42%]
-tests/test_loaders.py ...................                                [ 52%]
-tests/test_matching.py .......                                           [ 55%]
-tests/test_model.py ..........                                           [ 60%]
-tests/test_pipeline.py ................                                  [ 68%]
-tests/test_random_forest.py ........                                     [ 72%]
-tests/test_reviews.py .....                                              [ 75%]
+tests/test_cleaning.py .............................                     [ 24%]
+tests/test_decision_tree.py .......                                      [ 28%]
+tests/test_evaluation.py .........                                       [ 32%]
+tests/test_export.py ................                                    [ 39%]
+tests/test_frequency.py ............                                     [ 45%]
+tests/test_loaders.py ....................                               [ 54%]
+tests/test_matching.py .......                                           [ 57%]
+tests/test_model.py ..........                                           [ 62%]
+tests/test_pipeline.py ................                                  [ 70%]
+tests/test_random_forest.py ........                                     [ 73%]
+tests/test_reviews.py .....                                              [ 76%]
 tests/test_subdomains.py ............                                    [ 81%]
-tests/test_tunnelling.py ...........................                     [ 95%]
+tests/test_tunnelling.py ..............................                  [ 95%]
 tests/test_users.py .........                                            [100%]
 
 ==================================== PASSES ====================================
+__________ test_the_source_of_a_listed_domain_is_shown_as_plain_text ___________
+----------------------------- Captured stderr call -----------------------------
+2026-12-29 20:37:15.291 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+------------------------------ Captured log call -------------------------------
+WARNING  streamlit.runtime.scriptrunner_utils.script_run_context:script_run_context.py:542 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
 =========================== short test summary info ============================
+PASSED tests/test_app.py::test_the_source_of_a_listed_domain_is_shown_as_plain_text
 PASSED tests/test_beaconing.py::test_regular_robotic_timing_low_cv_flags_beaconing
 PASSED tests/test_beaconing.py::test_irregular_human_browsing_high_cv_not_flagged
 PASSED tests/test_beaconing.py::test_too_few_queries_ignored
@@ -63,6 +70,19 @@ PASSED tests/test_cleaning.py::test_domain_longer_than_253_characters_is_rejecte
 PASSED tests/test_cleaning.py::test_none_and_non_text_return_none
 PASSED tests/test_cleaning.py::test_other_characters_are_rejected
 PASSED tests/test_cleaning.py::test_hidden_line_break_is_rejected
+PASSED tests/test_cleaning.py::test_symbols_before_the_main_domain_are_kept_in_logs[ab\xf6\xbe.www.bad.test]
+PASSED tests/test_cleaning.py::test_symbols_before_the_main_domain_are_kept_in_logs[data-.bad.test]
+PASSED tests/test_cleaning.py::test_symbols_before_the_main_domain_are_kept_in_logs[x\xe9.shop.co.uk]
+PASSED tests/test_cleaning.py::test_log_names_that_are_still_refused[b\xe1d.test]
+PASSED tests/test_cleaning.py::test_log_names_that_are_still_refused[a.b\xe1d.test]
+PASSED tests/test_cleaning.py::test_log_names_that_are_still_refused[x!.bad.test]
+PASSED tests/test_cleaning.py::test_log_names_that_are_still_refused[a b.bad.test]
+PASSED tests/test_cleaning.py::test_log_names_that_are_still_refused[a\xa0b.bad.test]
+PASSED tests/test_cleaning.py::test_log_names_that_are_still_refused[a\u202eb.bad.test]
+PASSED tests/test_cleaning.py::test_log_names_that_are_still_refused[\xf6..bad.test]
+PASSED tests/test_cleaning.py::test_log_names_that_are_still_refused[\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6\xf6.bad.test]
+PASSED tests/test_cleaning.py::test_log_names_that_are_still_refused[bad!.test]
+PASSED tests/test_cleaning.py::test_a_log_row_with_symbols_is_checked_not_skipped
 PASSED tests/test_decision_tree.py::test_gini_impurity_bounds
 PASSED tests/test_decision_tree.py::test_tree_learns_the_examples_and_explains_each_answer
 PASSED tests/test_decision_tree.py::test_tree_survives_being_saved_and_loaded
@@ -126,6 +146,7 @@ PASSED tests/test_loaders.py::test_indicator_file_with_only_the_indicator_column
 PASSED tests/test_loaders.py::test_full_threat_intel_columns_are_read
 PASSED tests/test_loaders.py::test_bad_confidence_severity_and_date_reject_only_that_row
 PASSED tests/test_loaders.py::test_intel_columns_do_not_break_the_dot_and_duplicate_rules
+PASSED tests/test_loaders.py::test_empty_lines_are_ignored_and_line_numbers_stay
 PASSED tests/test_matching.py::test_match_indicators_switch_off
 PASSED tests/test_matching.py::test_match_indicators_switch_on_respects_dot_boundaries
 PASSED tests/test_matching.py::test_longest_matching_indicator_wins
@@ -211,6 +232,9 @@ PASSED tests/test_tunnelling.py::test_a_log_where_only_the_ai_finds_something[Fi
 PASSED tests/test_tunnelling.py::test_a_log_with_nothing_to_find_still_works_with_the_detector_on[Random forest]
 PASSED tests/test_tunnelling.py::test_a_log_with_nothing_to_find_still_works_with_the_detector_on[Decision tree]
 PASSED tests/test_tunnelling.py::test_a_log_with_nothing_to_find_still_works_with_the_detector_on[Fixed rules]
+PASSED tests/test_tunnelling.py::test_an_ai_warning_from_another_day_stays_separate
+PASSED tests/test_tunnelling.py::test_an_ai_warning_about_the_same_rows_is_still_joined
+PASSED tests/test_tunnelling.py::test_the_chart_counts_only_the_day_that_was_judged
 PASSED tests/test_users.py::test_first_manager_can_only_be_created_once
 PASSED tests/test_users.py::test_right_and_wrong_password
 PASSED tests/test_users.py::test_password_is_not_stored
@@ -220,4 +244,4 @@ PASSED tests/test_users.py::test_bad_account_details_are_refused[short password]
 PASSED tests/test_users.py::test_bad_account_details_are_refused[unknown role]
 PASSED tests/test_users.py::test_same_username_twice_is_refused
 PASSED tests/test_users.py::test_activity_log_is_newest_first_and_can_be_filtered
-============================= 196 passed in 46.58s =============================
+============================= 214 passed in 52.07s =============================

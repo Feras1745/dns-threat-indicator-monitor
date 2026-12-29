@@ -1,8 +1,11 @@
 """Unit tests for dns_monitor.cleaning.clean_domain."""
 
+import io
+
 import pytest
 
-from dns_monitor.cleaning import clean_domain
+from dns_monitor.cleaning import clean_domain, clean_log_domain
+from dns_monitor.loaders import load_logs
 
 
 @pytest.mark.parametrize(
@@ -57,3 +60,25 @@ def test_other_characters_are_rejected():
 
 def test_hidden_line_break_is_rejected():
     assert clean_domain("bad\n.test") is None
+
+
+# Tunnelling tools can put raw symbols in front of the main domain.
+@pytest.mark.parametrize("raw", ["ab\u00f6\u00be.www.bad.test", "data-.bad.test", "x\u00e9.shop.co.uk"])
+def test_symbols_before_the_main_domain_are_kept_in_logs(raw):
+    assert clean_log_domain(raw) == raw
+    assert clean_domain(raw) is None      # the bad-domain list and safe list stay strict
+
+
+@pytest.mark.parametrize("raw", ["b\u00e1d.test", "a.b\u00e1d.test", "x!.bad.test", "a b.bad.test",
+                                 "a\u00a0b.bad.test", "a\u202eb.bad.test", "\u00f6..bad.test",
+                                 "\u00f6" * 64 + ".bad.test", "bad!.test"])
+def test_log_names_that_are_still_refused(raw):
+    assert clean_log_domain(raw) is None
+
+
+def test_a_log_row_with_symbols_is_checked_not_skipped():
+    log = io.StringIO("timestamp,client_ip,queried_domain,query_type,response_code\n"
+                      "2026-12-01 08:00:00,192.0.2.10,q\u00fe\u00d7.data.bad.test,TXT,NOERROR\n")
+    rows, errors = load_logs(log)
+    assert (len(rows), len(errors)) == (1, 0)
+

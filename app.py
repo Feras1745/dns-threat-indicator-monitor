@@ -286,9 +286,10 @@ def show_why(finding, logs):
         if finding["counterfactual"]:
             st.caption(finding["counterfactual"])
         if finding["source"]:
-            st.write(f"About this bad domain: source **{finding['source']}**, "
-                     f"trust **{finding['confidence']}**, danger **{finding['severity']}**"
-                     + (f", dated {finding['date']}." if finding["date"] else "."))
+            # The source is text from a file. st.text keeps it plain: no links, no pictures.
+            st.text(f"About this bad domain: source {finding['source']}, "
+                    f"trust {finding['confidence']}, danger {finding['severity']}"
+                    + (f", dated {finding['date']}." if finding["date"] else "."))
             age = intel_age_days(finding["date"], logs)
             if age is not None:
                 st.caption(f"This entry was {age} day(s) old on the last day of the log."
@@ -325,8 +326,9 @@ def show_ai(details, logs, kind):
         st.markdown("**Some of the names (shown as text, never opened)**")
         st.code("\n".join(details["examples"]), language=None)
 
-        st.markdown(f"**Hidden text sent to {details['parent']} during the day**")
-        totals = tunnelling.hidden_characters_over_time(logs, details["client_ip"], details["parent"])
+        st.markdown(f"**Hidden text sent to `{details['parent']}` during the day**")
+        totals = tunnelling.hidden_characters_over_time(logs, details["client_ip"], details["parent"],
+                                                        details["day"])
         st.line_chart(totals, x="time", y="hidden characters")
         st.caption("The line counts the hidden letters. If it keeps going up, data may be "
                    "leaving, even when each name looks small.")

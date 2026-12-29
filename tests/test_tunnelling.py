@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -225,3 +226,44 @@ def test_a_log_with_nothing_to_find_still_works_with_the_detector_on(tmp_path, e
                                         db_path=tmp_path / "reviews.db")
     assert findings.empty and removed.empty
     assert "ai_flag" in findings.columns
+
+
+def two_days(tmp_path, second_day):
+    """Six short harmless names, fast, on one day. Then a slow tunnel under the same domain."""
+    head = "timestamp,client_ip,queried_domain,query_type,response_code\n"
+    rows = [f"2026-12-01 09:00:{second:02d},192.0.2.60,{word}.slow.test,A,NOERROR"
+            for second, word in enumerate(["www", "mail", "api", "cdn", "img", "docs"])]
+    rows += [f"2026-12-{second_day:02d} {10 + step // 4:02d}:{15 * (step % 4):02d}:00,192.0.2.60,"
+             f"{hashlib.sha256(str(step).encode()).hexdigest()[:32]}.slow.test,TXT,NOERROR"
+             for step in range(12)]
+    (tmp_path / "log.csv").write_text(head + "\n".join(rows) + "\n", encoding="utf-8")
+    (tmp_path / "bad.csv").write_text("indicator\nbad.test\n", encoding="utf-8")
+    logs = load_logs(tmp_path / "log.csv")[0]
+    findings, _ = find_everything(
+        logs, load_indicators(tmp_path / "bad.csv")[0], set(),
+        {"use_suffix": True, "repeats": 5, "subdomains": 5, "minutes": 1, "tunnel_ai": True},
+        db_path=tmp_path / "reviews.db")
+    return logs, findings
+
+
+def test_an_ai_warning_from_another_day_stays_separate(tmp_path):
+    logs, findings = two_days(tmp_path, second_day=2)
+    by_method = findings.set_index("method")
+    assert sorted(by_method.index) == ["ai_tunnelling", "many_subdomains"]
+    assert by_method.loc["many_subdomains", "ai_flag"] == ""
+    assert by_method.loc["ai_tunnelling", "timestamp"].day == 2
+    assert by_method.loc["ai_tunnelling", "count"] == 12
+
+
+def test_an_ai_warning_about_the_same_rows_is_still_joined(tmp_path):
+    _, findings = two_days(tmp_path, second_day=1)
+    assert list(findings["method"]) == ["many_subdomains"]
+    assert list(findings["ai_flag"]) == ["yes"]
+
+
+def test_the_chart_counts_only_the_day_that_was_judged(tmp_path):
+    logs, findings = two_days(tmp_path, second_day=2)
+    details = findings.set_index("method").loc["ai_tunnelling", "ai_details"]
+    totals = tunnelling.hidden_characters_over_time(logs, "192.0.2.60", "slow.test", details["day"])
+    assert details["day"] == "2026-12-02"
+    assert len(totals) == 12 and totals["hidden characters"].iloc[-1] == 12 * 32

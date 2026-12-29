@@ -6,7 +6,7 @@ from datetime import datetime
 
 import pandas as pd
 
-from dns_monitor.cleaning import clean_domain
+from dns_monitor.cleaning import clean_domain, clean_log_domain
 
 LOG_REQUIRED_COLUMNS = ["timestamp", "client_ip", "queried_domain", "query_type", "response_code"]
 LOG_COLUMNS = ["row_no", "timestamp", "client_ip", "queried_domain", "clean_domain",
@@ -57,6 +57,8 @@ def _read_rows(file, required_columns):
 
     rows, errors = [], []
     for row_no, cells in enumerate(lines[1:], start=2):
+        if not any(cell.strip() for cell in cells):
+            continue        # an empty line, often left at the end by a spreadsheet program
         # Extra text after the last column means the row is broken, so do not guess.
         if any(cell.strip() for cell in cells[len(header):]):
             errors.append({"row_no": row_no, "reason": "Too many values in this row"})
@@ -100,7 +102,7 @@ def load_logs(file):
 
     valid = []
     for row_no, row in rows:
-        domain = clean_domain(row["queried_domain"])
+        domain = clean_log_domain(row["queried_domain"])
         problem = _log_problem(row, domain)
         if problem:
             errors.append({"row_no": row_no, "reason": problem})

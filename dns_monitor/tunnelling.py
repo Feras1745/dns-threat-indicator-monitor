@@ -258,6 +258,7 @@ def _details(group, forest, votes):
         "examples": list(group["examples"]),
         "parent": group["parent"],
         "client_ip": group["client_ip"],
+        "day": group["day"],
     }
 
 
@@ -304,13 +305,17 @@ def detect_tunnelling(logs, forest=None):
     return table.sort_values(["timestamp", "client_ip", "domain"], ignore_index=True), details
 
 
-def hidden_characters_over_time(logs, client_ip, parent):
+def hidden_characters_over_time(logs, client_ip, parent, day=None):
     """For the chart: hidden letters added up over time, for one device and one domain.
+
+    day: a date such as "2026-12-01". The AI judges one day, so the chart shows that day only.
 
     A name asked twice is counted only the first time.
     """
     rows = logs[(logs["client_ip"] == client_ip)
                 & (logs["clean_domain"].map(parent_domain) == parent)]
+    if day:
+        rows = rows[rows["timestamp"].dt.strftime("%Y-%m-%d") == day]
     rows = rows.sort_values(["timestamp", "row_no"]).drop_duplicates("clean_domain")
     totals = rows["clean_domain"].map(lambda name: len(hidden_part(name, parent))).cumsum()
     return pd.DataFrame({"time": rows["timestamp"].values, "hidden characters": totals.values})
