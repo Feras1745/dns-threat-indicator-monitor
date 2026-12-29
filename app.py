@@ -160,12 +160,15 @@ def sidebar():
                  "A name is flagged at or below this number.")),
         "engine": bar.selectbox(
             "How to set High, Medium, Low", ENGINES,
-            help="Decision tree: the tree decides and shows its steps. "
+            help="Random forest: 101 small decision trees vote. Decision tree: one tree decides. "
                  "Fixed rules: each rule always gets the same level."),
         "tunnel_ai": bar.toggle(
             "AI tunnelling detector", value=True,
-            help="A small AI that looks for data hidden inside names, even when it is sent "
-                 "slowly. It learned from made-up data."),
+            help="Looks for data hidden inside names, even when it is sent slowly. "
+                 "It learned from made-up data."),
+        "tunnel_model": bar.selectbox(
+            "AI tunnelling model", list(tunnelling.MODEL_PATHS),
+            help="Random forest: 101 small decision trees vote. Decision tree: one tree decides."),
     }
 
 
@@ -198,8 +201,9 @@ def show_help():
             "| Timer pattern | Medium | One name asked at very regular times |\n"
             "| Repeated name | Low | The same name asked many times, fast |\n"
             "| AI tunnelling | Medium | Data may be hidden inside the names |\n\n"
-            "These are the fixed levels. With the decision tree, the tree sets the level and "
-            "shows each step. A listed domain never gets a lower level than the one above. "
+            "These are the fixed levels. With the random forest or the decision tree, the model "
+            "sets the level and shows the reason. A listed domain never gets a lower level than "
+            "the one above. "
             "The safe list can hide warnings about behaviour, but never a listed domain. "
             "A warning is something to check. It is not proof of an attack."
         )
@@ -271,7 +275,7 @@ def show_downloads(shown):
 
 
 def show_why(finding, logs):
-    """Explain the priority: the tree steps, a what-if hint and the threat intelligence."""
+    """Explain the priority: the model's reason, a what-if hint and the threat intelligence."""
     with st.expander("Why this level?", expanded=True):
         st.write(finding["xai_path"])
         steps = pd.DataFrame(finding["xai_nodes"])
@@ -292,7 +296,7 @@ def show_why(finding, logs):
                            "This does not change the level.")
 
 
-def show_ai(details, logs):
+def show_ai(details, logs, kind):
     """Explain an AI tunnelling warning: the clues, the tree path, a what-if and a chart."""
     with st.expander("Why did the AI flag this?", expanded=True):
         clues = details["clues"]
@@ -301,15 +305,21 @@ def show_ai(details, logs):
             number = f"{clues[name]:.0f}" if name == "name_count" else f"{clues[name]:.2f}"
             column.metric(tunnelling.CLUE_NAMES[name], number)
 
-        st.markdown("**The questions the tree asked**")
+        votes, total = details["votes"]
+        one_tree = total == 1
+        if one_tree:
+            st.write("**The decision tree** says this is tunnelling.")
+        else:
+            st.write(f"**{votes} of {total} trees** said this is tunnelling. The majority wins.")
+        st.caption(details["what_if"])
+
+        number = details["example_tree"]
+        st.markdown("**The questions the tree asked**" if one_tree else
+                    f"**The questions one tree asked (tree {number + 1}, as an example)**")
         st.dataframe(pd.DataFrame(details["steps"]), hide_index=True,
                      column_config={"step": "Question", "answer": "Answer here",
                                     "other_branch": "Other answer"})
-        attacks, total = details["training_match"]
-        st.write(f"In training, {attacks} of {total} examples that ended here "
-                 "were tunnelling.")
-        st.caption(details["what_if"])
-        tree = tunnelling.load_model()[0]
+        tree = tunnelling.load_model(tunnelling.MODEL_PATHS[kind])[0].trees[number]
         st.graphviz_chart(tree_picture(tree, details["steps"], tunnelling.CLUE_NAMES))
 
         st.markdown("**Some of the names (shown as text, never opened)**")
@@ -322,7 +332,7 @@ def show_ai(details, logs):
                    "leaving, even when each name looks small.")
 
 
-def review_finding(shown, logs):
+def review_finding(shown, logs, tunnel_model):
     st.subheader("Check a warning")
     rows = {row["finding_id"]: row for _, row in shown.iterrows()}
 
@@ -341,7 +351,7 @@ def review_finding(shown, logs):
 
     st.text(finding["explanation"])
     if isinstance(finding.get("ai_details"), dict):
-        show_ai(finding["ai_details"], logs)
+        show_ai(finding["ai_details"], logs, tunnel_model)
     show_why(finding, logs)
     line_numbers = [int(number) for number in finding["row_numbers"].split(";")]
     st.dataframe(logs[logs["row_no"].isin(line_numbers)], hide_index=True)
@@ -443,14 +453,15 @@ def dashboard(settings):
             columns = [name for name in FINDINGS_TABLE_COLUMNS if name in shown.columns]
             table = shown[columns].assign(method=shown["method"].map(METHOD_NAMES))
             st.dataframe(style_findings(table), hide_index=True,
-                         column_config={"ai_flag": "AI check", "priority": "level",
+                         column_config={"ai_flag": "AI check",
+                                        "priority": st.column_config.TextColumn("level", width="small"),
                                         "method": "found by", "client_ip": "device",
                                         "domain": "name", "timestamp": "time",
                                         "indicator": "listed domain", "confidence": "trust",
                                         "row_numbers": st.column_config.TextColumn("log rows", width=110),
                                         "source": st.column_config.TextColumn(width=170)})
             show_downloads(shown)
-            review_finding(shown, logs)
+            review_finding(shown, logs, settings["tunnel_model"])
 
     show_charts(logs, indicators, settings["use_suffix"])
 
@@ -464,7 +475,8 @@ def tunnelling_results():
         st.info("No tunnelling results yet. Run: python scripts/train_tunnel_model.py")
         return
     names = {"old_rule": "Old 'many names' rule", "daily_count": "Just counting names per day",
-             "ai_alone": "AI alone", "app_old_rule_plus_ai": "The app: old rule + AI"}
+             "single_tree": "AI: one decision tree", "ai_alone": "AI: random forest",
+             "app_old_rule_plus_ai": "The app: old rule + random forest"}
     rows = []
     for key, name in names.items():
         value = results["final"][key]
@@ -478,21 +490,21 @@ def tunnelling_results():
              f"{results['final_attack_groups']} of them were attacks. The AI never saw these cases "
              "before.")
     st.dataframe(pd.DataFrame(rows), hide_index=True)
-    st.caption("Weak points: the AI misses hidden pieces of 8 letters or less, of 11 to 15 letters, "
-               "and of 37 or more letters made only of 0-9 and a-f. It missed every attack in the first "
-               "test data of this project (8-letter pieces). So the old rules stay on.")
+    st.caption("Weak points: the random forest misses hidden pieces of 8 letters or less, and most pieces of "
+               "11 to 13 letters (up to 15 if they use only 0-9 and a-f). It missed every attack in "
+               "the first test data of this project (8-letter pieces). So the old rules stay on.")
 
 
 def evaluation_tab():
     tunnelling_results()
     st.subheader("How well does it work?")
-    st.write("This compares the fixed rules with the decision tree, using made-up data only. "
-             "70% of the devices are used to teach the tree and 30% to test it. This is done "
-             "several times, and you see the average.")
+    st.write("This compares the three ways to set High, Medium, Low: fixed rules, one decision "
+             "tree and a random forest. 70% of made-up devices are used to teach the models and "
+             "30% to test them. This is done several times, and you see the average.")
 
-    if st.button("Run the test again (about one minute)"):
+    if st.button("Run the test again (about two minutes)"):
         try:
-            with st.spinner("Making new data, teaching the tree and testing it..."):
+            with st.spinner("Making new data, teaching the models and testing them..."):
                 results = run_default_evaluation()
             save_results(results)
             log("RUN_EVALUATION", "eval_results.json", f"{results['metadata']['dns_rows']} rows")
@@ -517,8 +529,11 @@ def evaluation_tab():
     st.dataframe(scenario_table(results), hide_index=True)
     left, right = st.columns(2)
     with left:
-        st.markdown("**Which clues the tree uses most**")
-        st.bar_chart(importance_table(results).set_index("Signal"))
+        st.markdown("**Which clues the models use most**")
+        shares = importance_table(results)
+        for model in ("Decision tree", "Random forest"):
+            shares[model] = shares[model].map("{:.0%}".format)
+        st.dataframe(shares.rename(columns={"Signal": "Clue"}), hide_index=True)
     with right:
         st.markdown("**Speed and memory**")
         st.dataframe(performance_table(results), hide_index=True)
