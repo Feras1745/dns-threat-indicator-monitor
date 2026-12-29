@@ -67,7 +67,7 @@ With this setup the app starts with 5 warnings, 19 good rows and 3 bad rows ([st
 | No clickable domains | Load the final_data files and list every link and picture on the Dashboard, AI panel, Evaluation and Activity log | No domain is a link | No link holds any of the 51 domains of the data ([picture](v2/quality-no-links.png)) | Pass |
 | No password in the code | Search the code and data for password, secret, token and API key | No password is written in the code | Only code that reads, checks or hashes a typed password, or makes a random test password | Pass |
 | Offline | Fresh copy, new environment, network switched off ([details](offline-check-v2.md)) | Tests and app start work | 214 tests passed and the start-up check passed | Pass |
-| Windows and macOS | GitHub Actions on the final code | Passes on both | Not run on the final code yet | Pending |
+| Windows and macOS | GitHub Actions on the final code (commit 6a151f1, 29 December) | Passes on both | 214 tests and the app start-up check passed on both | Pass |
 
 Speed of the analysis alone (without the browser, five runs each, random forest, measured on 28 December): 10,000 lines took 1.5 to
 3.2 s with the AI detector and 1.5 to 3.3 s without it. 50,803 lines took 5.7 to 9.0 s with it and 5.3 to 6.2 s
@@ -97,7 +97,6 @@ The manual tests, the offline check and the quality checks on this page were run
 ## Still open
 
 - Test 12 (second computer, internet off).
-- Windows and macOS check on the final code.
 
 ## Backup video
 
