@@ -71,8 +71,26 @@ def test_slow_tunnel_is_found_and_explained():
     assert "not proof of compromise" in row["explanation"]
     info = details[row["finding_id"]]
     assert info["steps"] and info["what_if"]
-    assert info["training_match"][0] <= info["training_match"][1]
+    votes, total = info["votes"]
+    assert total == 101 and votes > total / 2
     assert len(info["examples"]) == 3
+
+
+def test_the_single_tree_can_be_used_instead_of_the_forest():
+    logs = make_logs([f"{p}.slow-drip.test" for p in HEX_PARTS], gap=900)
+    tree = tunnelling.load_model(tunnelling.TREE_PATH)[0]
+    assert len(tree.trees) == 1
+    findings, details = tunnelling.detect_tunnelling(logs, tree)
+    row = findings.iloc[0]
+    assert "the decision tree says so" in row["explanation"]
+    assert details[row["finding_id"]]["votes"] == (1, 1)
+
+
+def test_a_saved_tree_loads_back_the_same(tmp_path):
+    tree = tunnelling.load_model(tunnelling.TREE_PATH)[0].trees[0]
+    tunnelling.save_model(tree, tmp_path / "tree.json", {"note": "test"})
+    again = tunnelling.load_model(tmp_path / "tree.json")[0]
+    assert again.trees[0].to_dict() == tree.to_dict()
 
 
 def test_ordinary_browsing_is_not_flagged():
@@ -107,15 +125,20 @@ def test_running_total_counts_each_name_once():
 def test_saved_results_and_model_agree():
     root = Path(__file__).resolve().parent.parent
     results = json.loads((root / "data" / "tunnel_results.json").read_text(encoding="utf-8"))
-    tree, metadata = tunnelling.load_model()
-    assert results["clues"] == metadata["clues"] == tree.feature_names
+    forest, metadata = tunnelling.load_model()
+    assert results["clues"] == metadata["clues"] == forest.feature_names
+    assert results["trees"] == metadata["trees"] == len(forest.trees)
     logs = tunnel_data.as_log_table(tunnel_data.generate(tunnel_data.FINAL_TEST_SEED)[0])
     groups = tunnelling.measure_groups(logs)
-    flagged = sum(tunnelling.judge(tree, row)[0]
-                  for row in groups[tree.feature_names].to_dict("records"))
+    flagged = sum(tunnelling.vote(forest, row)[0]
+                  for row in groups[forest.feature_names].to_dict("records"))
     final = results["final"]["ai_alone"]
     assert len(groups) == results["final_groups"]
     assert flagged == final["tp"] + final["fp"]
+    tree = tunnelling.load_model(tunnelling.TREE_PATH)[0]
+    by_tree = sum(tunnelling.vote(tree, row)[0] for row in groups[tree.feature_names].to_dict("records"))
+    one = results["final"]["single_tree"]
+    assert by_tree == one["tp"] + one["fp"]
 
 
 # ---------------------------------------------------------------- inside the app
@@ -172,13 +195,14 @@ def test_the_tree_picture_marks_one_path():
     logs = make_logs([f"{p}{p}.slow-drip.test" for p in HEX_PARTS], gap=900)
     findings, details = tunnelling.detect_tunnelling(logs)
     info = details[findings.iloc[0]["finding_id"]]
-    picture = tree_picture(tunnelling.load_model()[0], info["steps"], tunnelling.CLUE_NAMES)
+    tree = tunnelling.load_model()[0].trees[info["example_tree"]]
+    picture = tree_picture(tree, info["steps"], tunnelling.CLUE_NAMES)
     assert picture.startswith("digraph")
     # One red border for each question and for the end point, one red line for each step.
     assert picture.count("penwidth=3") == 2 * len(info["steps"]) + 1
 
 
-@pytest.mark.parametrize("engine", ["Decision tree", "Fixed rules"])
+@pytest.mark.parametrize("engine", ["Random forest", "Decision tree", "Fixed rules"])
 def test_a_log_where_only_the_ai_finds_something(tmp_path, engine):
     logs = make_logs([f"{p}{p}.slow-drip.test" for p in HEX_PARTS], gap=900)
     indicators = load_indicators(ROOT / "data" / "tunnel_demo" / "indicators.csv")[0]
@@ -192,7 +216,7 @@ def test_a_log_where_only_the_ai_finds_something(tmp_path, engine):
         assert column in findings.columns
 
 
-@pytest.mark.parametrize("engine", ["Decision tree", "Fixed rules"])
+@pytest.mark.parametrize("engine", ["Random forest", "Decision tree", "Fixed rules"])
 def test_a_log_with_nothing_to_find_still_works_with_the_detector_on(tmp_path, engine):
     logs = make_logs(["www.company.example"])
     indicators = load_indicators(ROOT / "data" / "tunnel_demo" / "indicators.csv")[0]
