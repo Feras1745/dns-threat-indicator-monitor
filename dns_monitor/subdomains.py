@@ -36,6 +36,9 @@ def detect_many_subdomains(logs, threshold=5, window_minutes=1):
     findings = []
 
     for (client_ip, parent), group in rows.groupby(["client_ip", "parent"]):
+        if len(group) < threshold:
+            continue        # too few lines to ever reach the limit
+
         group = group.sort_values(["timestamp", "row_no"])
         for first, last in find_bursts(group, threshold, window):
             burst = group.iloc[first:last + 1]

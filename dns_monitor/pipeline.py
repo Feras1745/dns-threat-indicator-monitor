@@ -8,7 +8,7 @@ import re
 
 import pandas as pd
 
-from dns_monitor import FINDING_COLUMNS
+from dns_monitor import FINDING_COLUMNS, tunnelling
 from dns_monitor.beaconing import DEFAULT_CV_THRESHOLD, DEFAULT_MIN_QUERIES, detect_beaconing
 from dns_monitor.decision_tree import score_findings_with_tree
 from dns_monitor.frequency import detect_frequency
@@ -17,11 +17,12 @@ from dns_monitor.reviews import add_reviews
 from dns_monitor.subdomains import detect_many_subdomains
 from dns_monitor.tunnelling import detect_tunnelling
 
+ENGINE_FOREST = "Random forest"
 ENGINE_TREE = "Decision tree"
 ENGINE_RULES = "Fixed rules"
-ENGINES = [ENGINE_TREE, ENGINE_RULES]
+ENGINES = [ENGINE_FOREST, ENGINE_TREE, ENGINE_RULES]
 
-# An indicator match is never ranked lower than this, whatever the tree says.
+# An indicator match is never ranked lower than this, whatever the model says.
 SAFETY_FLOOR = {"exact": "High", "suffix": "Medium"}
 
 INTEL_COLUMNS = ["source", "confidence", "severity", "date"]
@@ -34,6 +35,12 @@ def _default_tree():
     """
     from dns_monitor.model import load_tree
     return load_tree()
+
+
+def _default_forest():
+    """The trained forest, read from data/model/level_forest.json."""
+    from dns_monitor.model import load_forest
+    return load_forest()
 
 
 def _sort_by_priority(findings):
@@ -79,7 +86,7 @@ def _a(word):
 
 
 def apply_safety_floor(findings):
-    """Raise an indicator match that the tree ranked too low. Never lowers a priority.
+    """Raise an indicator match that the model ranked too low. Never lowers a priority.
 
     The reason is added to the explanation path, so the analyst can see why it was raised.
     """
@@ -98,22 +105,22 @@ def apply_safety_floor(findings):
 
 
 def _keep_hint_true(hint, method):
-    """The what-if hint comes from the tree alone. Make sure it does not promise a drop
+    """The what-if hint comes from the model alone. Make sure it does not promise a drop
     below the safety floor, because the floor would stop that drop."""
     floor = SAFETY_FLOOR.get(method)
     dropped_to = re.search(r"priority would drop from \w+ to (\w+)\.$", hint)
     if floor and dropped_to and PRIORITY_ORDER.get(dropped_to.group(1), 2) > PRIORITY_ORDER[floor]:
         return (hint.split(", priority would drop")[0]
-                + f", the tree would lower the priority, but the safety rule keeps "
+                + f", the model would lower the priority, but the safety rule keeps "
                   f"{_a(method)} {method} indicator match at {floor} or above. "
                   f"So it stays {floor}.")
     return hint
 
 
-def set_priority(findings, logs, indicators, engine=ENGINE_TREE, tree=None):
+def set_priority(findings, logs, indicators, engine=ENGINE_FOREST, tree=None, forest=None):
     """Add priority, xai_path, xai_nodes and counterfactual with the chosen engine.
 
-    tree: a trained CARTDecisionTree. If it is None, the saved model is loaded.
+    tree, forest: a trained model. If it is None, the saved one is loaded.
     """
     if engine == ENGINE_RULES:
         result = findings.copy()
@@ -125,10 +132,14 @@ def set_priority(findings, logs, indicators, engine=ENGINE_TREE, tree=None):
         ordered = ["priority"] + [column for column in result.columns if column != "priority"]
         return _sort_by_priority(result[ordered])
 
-    if engine != ENGINE_TREE:
+    if engine == ENGINE_TREE:
+        model = tree if tree is not None else _default_tree()
+    elif engine == ENGINE_FOREST:
+        model = forest if forest is not None else _default_forest()
+    else:
         raise ValueError(f"Unknown priority engine '{engine}'.")
-    scored = score_findings_with_tree(findings, logs, indicators=indicators,
-                                      tree=tree if tree is not None else _default_tree())
+    # A tree and a forest answer in the same way, so one function scores with either.
+    scored = score_findings_with_tree(findings, logs, indicators=indicators, tree=model)
     return apply_safety_floor(scored)
 
 
@@ -153,7 +164,7 @@ def run_rules(logs, indicators, settings):
     return pd.concat(results, ignore_index=True) if results else pd.DataFrame(columns=FINDING_COLUMNS)
 
 
-def add_ai_tunnelling(findings, logs, allowlist, indicators):
+def add_ai_tunnelling(findings, logs, allowlist, indicators, model_kind=tunnelling.FOREST):
     """Add the AI warnings to the other warnings.
 
     The AI only adds. It never removes a warning and never lowers a level.
@@ -162,7 +173,7 @@ def add_ai_tunnelling(findings, logs, allowlist, indicators):
     - Otherwise: add a new Medium warning.
     Returns (all warnings, AI warnings hidden by the safe list).
     """
-    found, details = detect_tunnelling(logs)
+    found, details = detect_tunnelling(logs, tunnelling.load_model(tunnelling.MODEL_PATHS[model_kind])[0])
     found, removed = apply_allowlist(found, allowlist)
 
     result = findings.copy()
@@ -204,15 +215,17 @@ def find_everything(logs, indicators, allowlist, settings, db_path="reviews.db")
     """Run all the rules and return (findings, removed by the allowlist).
 
     settings keys: use_suffix, repeats, subdomains, minutes. Optional keys:
-    engine (default decision tree), cv_limit (default 0.25) and tunnel_ai (default off).
+    engine (default random forest), cv_limit (default 0.25), tunnel_ai (default off) and
+    tunnel_model ("Random forest" or "Decision tree").
     db_path is the file where the saved reviews are kept.
     """
     combined = run_rules(logs, indicators, settings)
     kept, removed = apply_allowlist(combined, allowlist)
     enriched = attach_threat_intel(kept, indicators)
-    scored = set_priority(enriched, logs, indicators, settings.get("engine", ENGINE_TREE))
+    scored = set_priority(enriched, logs, indicators, settings.get("engine", ENGINE_FOREST))
     if settings.get("tunnel_ai", False):
-        scored, hidden = add_ai_tunnelling(scored, logs, allowlist, indicators)
+        scored, hidden = add_ai_tunnelling(scored, logs, allowlist, indicators,
+                                           settings.get("tunnel_model", tunnelling.FOREST))
         if not hidden.empty:
             removed = hidden if removed.empty else pd.concat([removed, hidden], ignore_index=True)
     return add_reviews(scored, db_path=db_path), removed

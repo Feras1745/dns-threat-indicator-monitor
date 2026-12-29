@@ -1,12 +1,13 @@
-"""Honest evaluation of the decision tree against the fixed-rules baseline.
+"""Honest evaluation of the decision tree and the random forest against the fixed-rules baseline.
 
 How the test works, in plain steps:
   1. The 120 benchmark devices are shuffled with a seed and split 70% train / 30% test.
      The test devices are never seen during training or when the CV cut-off is chosen.
   2. The CV cut-off is picked on the training devices only.
   3. The detection rules (exact, suffix, frequency, many_subdomains, beaconing) run on the logs.
-     The tree is trained on the findings of the training devices.
-  4. The test devices are scored two ways: with the fixed rules and with the tree plus the safety floor.
+     The tree and the forest are trained on the findings of the training devices.
+  4. The test devices are scored three ways: fixed rules, tree plus safety floor, forest plus
+     safety floor.
   5. Each (device, domain) pair is one "entity". An entity is alerted when its highest priority is
      High or Medium. The ground truth says if it really is malicious. That gives TP, FP, TN and FN.
   6. Steps 1 to 5 repeat with several seeds, and the results are shown as mean +- standard deviation.
@@ -24,13 +25,16 @@ import pandas as pd
 from dns_monitor import benchmark
 from dns_monitor.decision_tree import FEATURE_NAMES, PLAIN_NAMES, CARTDecisionTree
 from dns_monitor.matching import PRIORITY_ORDER
-from dns_monitor.model import BENCHMARK_SETTINGS, TREE_DEPTH, build_training_data, choose_cut_off, train_model
-from dns_monitor.pipeline import ENGINE_RULES, ENGINE_TREE, run_rules, set_priority
+from dns_monitor.model import (BENCHMARK_SETTINGS, TREE_DEPTH, build_training_data, choose_cut_off,
+                               train_forest)
+from dns_monitor.pipeline import ENGINE_FOREST, ENGINE_RULES, ENGINE_TREE, run_rules, set_priority
 
 RESULTS_PATH = Path(__file__).resolve().parent.parent / "data" / "eval_results.json"
 DEFAULT_SEEDS = (1, 2, 3, 4, 5)
 TEST_SHARE = 0.30
 ALERT_LEVELS = ("High", "Medium")
+# old = fixed rules, new = decision tree, forest = random forest
+METHODS = {"old": "Fixed rules", "new": "Decision tree + safety floor", "forest": "Random forest + safety floor"}
 METRIC_NAMES = ["accuracy", "precision", "recall", "f1", "false_positive_rate", "false_negative_rate"]
 
 
@@ -97,7 +101,7 @@ def _scenario_counts(table):
 
 
 def evaluate_split(logs, indicators, truth, seed, test_share=TEST_SHARE):
-    """Run one train/test split. Returns a dictionary of results for the fixed rules and the tree."""
+    """Run one train/test split. Returns results for the fixed rules, the tree and the forest."""
     train_devices, test_devices = split_devices(truth["client_ip"].unique(), seed, test_share)
 
     cut_off, cut_f1 = choose_cut_off(logs, truth, devices=train_devices)
@@ -107,6 +111,7 @@ def evaluate_split(logs, indicators, truth, seed, test_share=TEST_SHARE):
 
     rows, labels, _ = build_training_data(train_findings, logs, indicators, truth)
     tree = CARTDecisionTree(max_depth=TREE_DEPTH).fit(rows, labels)
+    forest = train_forest(rows, labels)
 
     test_truth = truth[truth["client_ip"].isin(test_devices)]
     known = set(zip(test_truth["client_ip"], test_truth["entity_domain"]))
@@ -115,14 +120,18 @@ def evaluate_split(logs, indicators, truth, seed, test_share=TEST_SHARE):
     started = time.perf_counter()
     tree_scored = set_priority(test_findings, logs, indicators, ENGINE_TREE, tree=tree)
     scoring_seconds = time.perf_counter() - started
+    started = time.perf_counter()
+    forest_scored = set_priority(test_findings, logs, indicators, ENGINE_FOREST, forest=forest)
+    forest_seconds = time.perf_counter() - started
     rules_scored = set_priority(test_findings, logs, indicators, ENGINE_RULES)
 
     results = {"seed": seed, "cut_off": cut_off, "cut_off_f1": cut_f1,
                "train_devices": len(train_devices), "test_devices": len(test_devices),
                "test_findings": len(test_findings), "unlabelled_findings": unlabelled,
                "scoring_seconds_per_finding": scoring_seconds / len(test_findings) if len(test_findings) else 0.0,
-               "importance": tree.feature_importance()}
-    for name, scored in (("old", rules_scored), ("new", tree_scored)):
+               "forest_seconds_per_finding": forest_seconds / len(test_findings) if len(test_findings) else 0.0,
+               "importance": tree.feature_importance(), "forest_importance": forest.feature_importance()}
+    for name, scored in (("old", rules_scored), ("new", tree_scored), ("forest", forest_scored)):
         table = entity_alerts(scored, test_truth)
         results[name] = confusion_metrics(list(table["is_malicious"]), list(table["alerted"]))
         results[name]["scenarios"] = _scenario_counts(table)
@@ -137,25 +146,27 @@ def _summary(values):
 
 
 def measure_performance(logs, indicators, truth, cut_off):
-    """Time one full run (rules + tree scoring) and measure its memory in a separate pass.
+    """Time one full run (rules + random forest scoring) and measure its memory in a separate pass.
 
-    The tree is trained on all devices first, then it is not part of the timing.
+    The forest, the app's default, is trained on all devices first, then it is not part of the timing.
     CPU time is the processor time of this program. Wall time is the real clock time.
     Memory is measured separately because tracing memory makes the code run slower.
     """
     settings = dict(BENCHMARK_SETTINGS, cv_limit=cut_off)
-    tree, _ = train_model(run_rules(logs, indicators, settings), logs, indicators, truth)
+    rows, labels, _ = build_training_data(run_rules(logs, indicators, settings), logs, indicators, truth)
+    forest = train_forest(rows, labels)
 
     cpu_start, wall_start = time.process_time(), time.perf_counter()
     findings = run_rules(logs, indicators, settings)
     rules_wall = time.perf_counter() - wall_start
-    set_priority(findings, logs, indicators, ENGINE_TREE, tree=tree)
+    set_priority(findings, logs, indicators, ENGINE_FOREST, forest=forest)
     cpu_seconds = time.process_time() - cpu_start
     wall_seconds = time.perf_counter() - wall_start
 
+    forest._seen.clear()        # so the memory run does the same work again
     tracemalloc.start()
     scored = run_rules(logs, indicators, settings)
-    set_priority(scored, logs, indicators, ENGINE_TREE, tree=tree)
+    set_priority(scored, logs, indicators, ENGINE_FOREST, forest=forest)
     _, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
     return {"dns_rows": int(len(logs)), "findings": int(len(findings)),
@@ -170,7 +181,7 @@ def evaluate(logs, indicators, truth, seeds=DEFAULT_SEEDS, test_share=TEST_SHARE
     splits = [evaluate_split(logs, indicators, truth, seed, test_share) for seed in seeds]
 
     overall = {}
-    for name in ("old", "new"):
+    for name in METHODS:
         overall[name] = {metric: _summary([split[name][metric] for split in splits]) for metric in METRIC_NAMES}
         for count in ("tp", "fp", "tn", "fn", "alert_findings", "alert_entities"):
             overall[name][count] = _summary([split[name][count] for split in splits])
@@ -178,7 +189,7 @@ def evaluate(logs, indicators, truth, seeds=DEFAULT_SEEDS, test_share=TEST_SHARE
     scenarios = {}
     for scenario in benchmark.SCENARIOS:
         entry = {"malicious": benchmark.SCENARIOS[scenario][0]}
-        for name in ("old", "new"):
+        for name in METHODS:
             total = sum(split[name]["scenarios"].get(scenario, [0, 0])[0] for split in splits)
             alerted = sum(split[name]["scenarios"].get(scenario, [0, 0])[1] for split in splits)
             entry["entities"] = total
@@ -187,9 +198,12 @@ def evaluate(logs, indicators, truth, seeds=DEFAULT_SEEDS, test_share=TEST_SHARE
         scenarios[scenario] = entry
 
     importance = {feature: mean(split["importance"][feature] for split in splits) for feature in FEATURE_NAMES}
+    forest_importance = {feature: mean(split["forest_importance"][feature] for split in splits)
+                         for feature in FEATURE_NAMES}
     cut_offs = [split["cut_off"] for split in splits]
     performance = measure_performance(logs, indicators, truth, mean(cut_offs))
-    performance["scoring_ms_per_finding"] = 1000 * mean(s["scoring_seconds_per_finding"] for s in splits)
+    performance["scoring_ms_per_finding"] = 1000 * mean(s["forest_seconds_per_finding"] for s in splits)
+    performance["tree_scoring_ms_per_finding"] = 1000 * mean(s["scoring_seconds_per_finding"] for s in splits)
 
     return {
         "metadata": {
@@ -209,6 +223,7 @@ def evaluate(logs, indicators, truth, seeds=DEFAULT_SEEDS, test_share=TEST_SHARE
         "overall": overall,
         "per_scenario": scenarios,
         "feature_importance": importance,
+        "forest_feature_importance": forest_importance,
         "performance": performance,
     }
 
@@ -251,17 +266,16 @@ def _percent(entry):
 
 
 def overall_table(results):
-    """Return the Fixed rules vs Decision tree metrics as a table of text."""
+    """Return the metrics of the three methods as a table of text."""
     rows = []
     for metric, label in METRIC_LABELS.items():
-        rows.append({"Metric": label, "Fixed rules": _percent(results["overall"]["old"][metric]),
-                     "Decision tree + safety floor": _percent(results["overall"]["new"][metric])})
+        rows.append({"Metric": label, **{title: _percent(results["overall"][name][metric])
+                                         for name, title in METHODS.items()}})
     for count, label in (("tp", "True positives (TP)"), ("fp", "False positives (FP)"),
                          ("tn", "True negatives (TN)"), ("fn", "False negatives (FN)"),
                          ("alert_entities", "Device and domain pairs warned about")):
         rows.append({"Metric": label + ", average per split",
-                     "Fixed rules": f"{results['overall']['old'][count]['mean']:.1f}",
-                     "Decision tree + safety floor": f"{results['overall']['new'][count]['mean']:.1f}"})
+                     **{title: f"{results['overall'][name][count]['mean']:.1f}" for name, title in METHODS.items()}})
     return pd.DataFrame(rows)
 
 
@@ -273,15 +287,18 @@ def scenario_table(results):
                      "Should warn?": "Yes" if entry["malicious"] else "No",
                      "Cases tested": entry["entities"],
                      "Fixed rules warned": f"{100 * entry['old_rate']:.0f}%",
-                     "Decision tree warned": f"{100 * entry['new_rate']:.0f}%"})
+                     "Decision tree warned": f"{100 * entry['new_rate']:.0f}%",
+                     "Random forest warned": f"{100 * entry['forest_rate']:.0f}%"})
     return pd.DataFrame(rows)
 
 
 def importance_table(results):
-    """Return the signals sorted from most to least used by the tree."""
-    items = sorted(results["feature_importance"].items(), key=lambda item: -item[1])
-    return pd.DataFrame({"Signal": [PLAIN_NAMES.get(name, name) for name, _ in items],
-                         "Share of decisions": [value for _, value in items]})
+    """Return the signals sorted from most to least used, for the tree and for the forest."""
+    tree, forest = results["feature_importance"], results["forest_feature_importance"]
+    names = sorted(forest, key=lambda name: -forest[name])
+    return pd.DataFrame({"Signal": [PLAIN_NAMES.get(name, name) for name in names],
+                         "Decision tree": [tree[name] for name in names],
+                         "Random forest": [forest[name] for name in names]})
 
 
 def performance_table(results):

@@ -21,6 +21,9 @@ def detect_frequency(logs, threshold=5, window_minutes=1):
     findings = []
 
     for (client_ip, domain), group in logs.groupby(["client_ip", "clean_domain"]):
+        if len(group) < threshold:
+            continue        # too few lines to ever reach the limit
+
         group = group.sort_values(["timestamp", "row_no"])
         times = list(group["timestamp"])
 
