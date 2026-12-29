@@ -4,9 +4,7 @@ from datetime import timedelta
 import pandas as pd
 
 from dns_monitor import FINDING_COLUMNS
-
-# Short second-level labels used in names such as example.co.uk or example.edu.eg.
-SECOND_LEVEL = {"ac", "co", "com", "edu", "gov", "net", "org"}
+from dns_monitor.cleaning import SECOND_LEVEL
 
 
 def parent_domain(domain):
