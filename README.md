@@ -107,7 +107,10 @@ All files are CSV, saved as UTF-8.
 
 On screen the indicator list is called **List of bad domains** and the allowlist is called **Safe list**.
 
-Broken rows are skipped and listed with their line number.
+Broken rows are skipped and listed with their line number. Empty lines are ignored.
+
+In the DNS log, the parts before the main domain may hold symbols, because real captures sometimes have them.
+The list of bad domains and the safe list are checked strictly.
 
 ## Detection rules
 
@@ -234,7 +237,7 @@ not tell how it would do on a real network.
 python -m pytest
 ```
 
-There are 196 automated tests. The manual results (25 of 26 tests passed, test 12 needs a second computer),
+There are 214 automated tests. The manual results (25 of 26 tests passed, test 12 needs a second computer),
 screenshots and a backup video are in `docs/test-results/`. Earlier manual runs are kept there as history.
 The backup video was recorded before the AI detector and the random forest.
 The check of the current version with the network switched off is in
