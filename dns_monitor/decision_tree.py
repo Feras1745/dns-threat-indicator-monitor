@@ -84,7 +84,7 @@ class CARTDecisionTree:
     """Pure-Python binary CART classifier using Gini impurity with local XAI explanations."""
 
     def __init__(self, max_depth=4, min_samples_split=2, feature_names=None,
-                 min_samples_leaf=1):
+                 min_samples_leaf=1, max_features=None, rng=None):
         if max_depth < 1:
             raise ValueError("max_depth must be at least 1.")
         if min_samples_split < 2:
@@ -92,6 +92,9 @@ class CARTDecisionTree:
         self.max_depth = int(max_depth)
         self.min_samples_split = int(min_samples_split)
         self.min_samples_leaf = int(min_samples_leaf)
+        # Used by the random forest: each question looks at only some clues, picked at random.
+        self.max_features = max_features
+        self.rng = rng
         self.feature_names = list(feature_names or FEATURE_NAMES)
         self.root = None
 
@@ -120,7 +123,16 @@ class CARTDecisionTree:
         best_feat = None
         best_thresh = None
 
-        for feat_idx in range(len(self.feature_names)):
+        order = list(range(len(self.feature_names)))
+        tries = len(order)
+        if self.max_features is not None and self.max_features < len(order):
+            self.rng.shuffle(order)
+            tries = self.max_features
+
+        for position, feat_idx in enumerate(order):
+            # Look past the random picks only if none of them could split the examples.
+            if position >= tries and best_feat is not None:
+                break
             pairs = sorted((vec[feat_idx], lbl) for vec, lbl in zip(vectors, labels))
             right_counts = Counter(labels)
             left_counts = Counter()
@@ -248,8 +260,11 @@ class CARTDecisionTree:
             f"It stays {predicted} unless several clues change at the same time."
         )
 
-    def predict_one(self, features):
-        """Return priority, XAI path text, structured SVG nodes, and counterfactual hint."""
+    def trace(self, features):
+        """Walk down the tree for one finding.
+
+        Returns (level, the questions as text, the questions as rows, the splits taken, the last box).
+        """
         if self.root is None:
             raise RuntimeError("Decision tree must be fitted before prediction.")
 
@@ -284,11 +299,15 @@ class CARTDecisionTree:
             node = node.left if went_left else node.right
             step_num += 1
 
-        predicted = node.prediction
+        return node.prediction, path_tokens, xai_nodes, path_splits, node
+
+    def predict_one(self, features):
+        """Return priority, XAI path text, structured SVG nodes, and counterfactual hint."""
+        predicted, path_tokens, xai_nodes, path_splits, node = self.trace(features)
         path_tokens.append(predicted)
         xai_nodes.append(
             {
-                "node": f"{step_num}. Level",
+                "node": f"{len(xai_nodes) + 1}. Level",
                 "feature": "priority",
                 "threshold": None,
                 "value": predicted,
@@ -388,7 +407,9 @@ def extract_finding_features(findings, logs, indicators=None, cv_map=None):
             conf_str = str(row.get("confidence", "Medium") or "Medium")
             conf_lookup[clean_ind] = CONFIDENCE_TO_NUM.get(conf_str, 2.0)
 
-    logs_by_row = logs.set_index("row_no") if not logs.empty and "row_no" in logs.columns else None
+    # A plain dictionary is much faster than asking pandas for the rows of each finding.
+    codes = (dict(zip(logs["row_no"].tolist(), logs["response_code"].tolist()))
+             if not logs.empty and "row_no" in logs.columns else {})
     group_counts = (
         logs.groupby(["client_ip", "clean_domain"]).size().to_dict()
         if not logs.empty
@@ -408,16 +429,9 @@ def extract_finding_features(findings, logs, indicators=None, cv_map=None):
             if num.strip().isdigit()
         ]
 
-        if logs_by_row is not None and row_nums:
-            valid_nums = [num for num in row_nums if num in logs_by_row.index]
-            if valid_nums:
-                rcodes = logs_by_row.loc[valid_nums, "response_code"]
-                if isinstance(rcodes, str):
-                    nx_ratio = 1.0 if rcodes == "NXDOMAIN" else 0.0
-                else:
-                    nx_ratio = float((rcodes == "NXDOMAIN").mean())
-            else:
-                nx_ratio = 1.0 if "NXDOMAIN" in str(row.get("response_code", "")) else 0.0
+        answers = [codes[num] for num in row_nums if num in codes]
+        if answers:
+            nx_ratio = answers.count("NXDOMAIN") / len(answers)
         else:
             nx_ratio = 1.0 if "NXDOMAIN" in str(row.get("response_code", "")) else 0.0
 

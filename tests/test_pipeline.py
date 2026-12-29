@@ -6,7 +6,7 @@ import pytest
 from dns_monitor import FINDING_COLUMNS
 from dns_monitor.loaders import load_indicators
 from dns_monitor.pipeline import (
-    ENGINE_RULES, ENGINE_TREE, apply_safety_floor, attach_threat_intel, find_everything, intel_age_days, run_rules, set_priority)
+    ENGINE_FOREST, ENGINE_RULES, ENGINE_TREE, apply_safety_floor, attach_threat_intel, find_everything, intel_age_days, run_rules, set_priority)
 
 START = datetime(2026, 12, 1, 10, 0, 0)
 SETTINGS = {"use_suffix": True, "repeats": 5, "subdomains": 5, "minutes": 1}
@@ -80,6 +80,19 @@ def test_allowlist_hides_only_behaviour_findings_and_never_an_indicator(indicato
     # Five queries one second apart are a repeat burst and also look like a timer.
     assert set(removed["method"]) == {"frequency", "beaconing"}
     assert "exact" in set(findings["method"])
+
+
+def test_the_random_forest_is_the_default_and_the_tree_can_be_chosen(indicators, tmp_path):
+    logs = make_logs([(0, "192.0.2.10", "worse.test", "NOERROR")])
+    by_default = find_everything(logs, indicators, set(), SETTINGS, db_path=tmp_path / "r.db")[0]
+    forest = find_everything(logs, indicators, set(), dict(SETTINGS, engine=ENGINE_FOREST),
+                             db_path=tmp_path / "r.db")[0]
+    tree = find_everything(logs, indicators, set(), dict(SETTINGS, engine=ENGINE_TREE),
+                           db_path=tmp_path / "r.db")[0]
+    assert by_default.iloc[0]["xai_path"] == forest.iloc[0]["xai_path"]
+    assert forest.iloc[0]["xai_path"].startswith("Random forest:")
+    assert "trees" not in tree.iloc[0]["xai_path"]
+    assert forest.iloc[0]["priority"] == tree.iloc[0]["priority"] == "High"
 
 
 def test_fixed_rules_engine_keeps_the_old_priorities(indicators, tmp_path):

@@ -4,7 +4,7 @@ Run:  python scripts/train_tunnel_model.py
 
 Step 1 (development data, seed 42): five splits by device, 70% to learn and 30% to test.
         This is where the clues are chosen.
-Step 2 (final test, seed 2026): train on all the development data, then test once on data
+Step 2 (final test, seed 2029): train on all the development data, then test once on data
         that played no part in any choice.
 Step 3: the same model on the project's original benchmark, which was not made for it.
 
@@ -100,6 +100,26 @@ def ask(tree, groups):
     return [tunnelling.judge(tree, row)[0] for row in groups[tree.feature_names].to_dict("records")]
 
 
+FOREST_SETTINGS = {      # (clues tried at each question, depth, smallest number of examples)
+    "forest_1_clue_small": (1, 4, 5),
+    "forest_2_clues_small": (2, 4, 5),
+    "forest_1_clue_deep": (1, 8, 1),
+    "forest_2_clues_deep": (2, 8, 1),
+}
+FRESH_SEED = 2030        # data made after the forest settings were fixed
+
+
+def fit_forest(groups, clues, setting):
+    rows = groups[clues].to_dict(orient="records")
+    labels = [tunnelling.ATTACK if attack else tunnelling.NORMAL for attack in groups["attack"]]
+    return tunnelling.train_forest(rows, labels, clues, *setting)
+
+
+def ask_forest(forest, groups):
+    return [tunnelling.vote(forest, row)[0]
+            for row in groups[forest.feature_names].to_dict("records")]
+
+
 def average(results):
     keys = ["precision", "recall", "f1", "false_alarms_per_100_safe", "extra_false_alarms_per_100_safe"]
     return {key: mean(result[key] for result in results) for key in keys}
@@ -117,7 +137,7 @@ def importance(tree):
     return {tunnelling.CLUE_NAMES[k]: v for k, v in tree.feature_importance().items()}
 
 
-def blind_spots(tree, names_per_day=30, trials=200):
+def blind_spots(forest, names_per_day=30, trials=200):
     """Made-up tunnels with one fixed piece size: what share does the model flag?"""
     rng = random.Random(99)
     table = {}
@@ -129,7 +149,7 @@ def blind_spots(tree, names_per_day=30, trials=200):
                 parts = [tunnel_data._text(rng, alphabet, length, length) for _ in range(names_per_day)]
                 values = {"name_count": float(names_per_day), "avg_length": float(length),
                           "avg_entropy": mean(map(tunnelling.entropy, parts))}
-                hits += tunnelling.judge(tree, values)[0]
+                hits += tunnelling.vote(forest, values)[0]
             row[str(length)] = round(100 * hits / trials)
         table[alphabet_name] = row
     return table
@@ -150,6 +170,8 @@ def main():
         methods = {"old_rule": old, "daily_count": list(test["name_count"] >= limit)}
         for name, clues in FEATURE_SETS.items():
             methods[name] = ask(fit(train, clues), test)
+        for name, setting in FOREST_SETTINGS.items():
+            methods[name] = ask_forest(fit_forest(train, tunnelling.MAIN_CLUES, setting), test)
         for name, flags in methods.items():
             collected.setdefault(name, []).append(scores(test, flags, old))
     development = {name: average(results) for name, results in collected.items()}
@@ -157,16 +179,30 @@ def main():
     chosen = choose_clues(development)
     clues = FEATURE_SETS[chosen]
     tree = fit(groups, clues)
+    forest_name = max(FOREST_SETTINGS, key=lambda name: development[name]["f1"])
+    forest = fit_forest(groups, clues, FOREST_SETTINGS[forest_name])
     limit = best_daily_count(groups)
 
     final_groups, final_pairs, _ = load(tunnel_data.FINAL_TEST_SEED)
     old = old_rule_flags(final_groups, final_pairs)
-    ai = ask(tree, final_groups)
+    ai = ask_forest(forest, final_groups)
     final = {
         "old_rule": scores(final_groups, old, old),
         "daily_count": scores(final_groups, list(final_groups["name_count"] >= limit), old),
+        "single_tree": scores(final_groups, ask(tree, final_groups), old),
         "ai_alone": scores(final_groups, ai, old),
         "app_old_rule_plus_ai": scores(final_groups, [a or o for a, o in zip(ai, old)], old),
+    }
+
+    fresh_groups, fresh_pairs, _ = load(FRESH_SEED)
+    fresh_old = old_rule_flags(fresh_groups, fresh_pairs)
+    fresh_forest = ask_forest(forest, fresh_groups)
+    fresh = {
+        "old_rule": scores(fresh_groups, fresh_old, fresh_old),
+        "single_tree": scores(fresh_groups, ask(tree, fresh_groups), fresh_old),
+        "ai_alone": scores(fresh_groups, fresh_forest, fresh_old),
+        "app_old_rule_plus_ai": scores(
+            fresh_groups, [a or o for a, o in zip(fresh_forest, fresh_old)], fresh_old),
     }
 
     # The original benchmark was written earlier for another purpose.
@@ -174,7 +210,7 @@ def main():
     bench = tunnelling.measure_groups(logs)
     labels = {(r.client_ip, r.entity_domain): r.scenario for r in truth.itertuples(index=False)}
     bench_pairs = old_rule_pairs(logs)
-    flags = ask(tree, bench)
+    flags = ask_forest(forest, bench)
     original = {}
     for (ip, parent), flag in zip(zip(bench["client_ip"], bench["parent"]), flags):
         entry = original.setdefault(labels.get((ip, parent), "not_labelled"),
@@ -183,15 +219,30 @@ def main():
         entry["old_rule"] += int((ip, parent) in bench_pairs)
         entry["ai"] += int(flag)
 
-    tunnelling.save_model(tree, tunnelling.MODEL_PATH, {
+    tunnelling.save_model(tree, tunnelling.TREE_PATH, {
         "trained_on": "made-up data only",
         "seed": tunnel_data.DEVELOPMENT_SEED,
         "devices": tunnel_data.DEVICES,
         "training_groups": int(len(groups)),
         "attack_groups": int(groups["attack"].sum()),
         "clues": clues,
+        "model": "decision tree",
         "max_depth": tunnelling.MAX_DEPTH,
         "min_examples_per_rule": tunnelling.MIN_LEAF,
+        "trained_on_date": date.today().isoformat(),
+    })
+    tunnelling.save_model(forest, tunnelling.MODEL_PATH, {
+        "trained_on": "made-up data only",
+        "seed": tunnel_data.DEVELOPMENT_SEED,
+        "devices": tunnel_data.DEVICES,
+        "training_groups": int(len(groups)),
+        "attack_groups": int(groups["attack"].sum()),
+        "clues": clues,
+        "model": "random forest",
+        "trees": forest.n_trees,
+        "clues_per_question": forest.max_features,
+        "max_depth": forest.max_depth,
+        "min_examples_per_rule": forest.min_samples_leaf,
         "trained_on_date": date.today().isoformat(),
     })
     results = {
@@ -200,6 +251,8 @@ def main():
         "split_seeds": SPLIT_SEEDS,
         "development": development,
         "chosen": chosen,
+        "forest": forest_name,
+        "trees": forest.n_trees,
         "clues": clues,
         "daily_count_limit": int(limit),
         "training_groups": int(len(groups)),
@@ -207,9 +260,11 @@ def main():
         "final_groups": int(len(final_groups)),
         "final_attack_groups": int(final_groups["attack"].sum()),
         "final": final,
+        "fresh_check": {"seed": FRESH_SEED, "groups": int(len(fresh_groups)),
+                        "attack_groups": int(fresh_groups["attack"].sum()), "final": fresh},
         "original_benchmark": original,
-        "clue_importance": importance(tree),
-        "blind_spots_percent_flagged": blind_spots(tree),
+        "clue_importance": importance(forest),
+        "blind_spots_percent_flagged": blind_spots(forest),
     }
     RESULTS_PATH.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
 
@@ -222,6 +277,9 @@ def main():
         print(f"  {name:22s} P={value['precision']:.3f} R={value['recall']:.3f} F1={value['f1']:.3f} "
               f"FA={value['false_alarms_per_100_safe']:.1f} extraFA={value['extra_false_alarms_per_100_safe']:.1f}")
         print("     ", {k: f"{v['flagged']}/{v['groups']}" for k, v in value["scenarios"].items()})
+    print("FOREST:", forest_name)
+    for name, value in fresh.items():
+        print(f"  fresh {name:22s} TP={value['tp']} FP={value['fp']} FN={value['fn']}")
     print("ORIGINAL BENCHMARK", original)
     print("IMPORTANCE", results["clue_importance"])
     print("BLIND SPOTS", results["blind_spots_percent_flagged"])

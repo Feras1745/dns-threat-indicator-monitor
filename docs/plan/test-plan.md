@@ -15,8 +15,9 @@ screenshots are in [the test results](../test-results/results.md).
 ## Before each manual test
 
 Sign in, then upload `dns_log_sample.csv` and `indicators.csv` from the `data/` folder, with no allowlist.
-Keep **Match subdomains of indicators** on, **Repeated queries** 5, **Different subdomains** 5,
-**Time window (minutes)** 1, **Beaconing: regularity limit (CV)** 0.25 and **Priority method** Decision tree.
+Keep **Also check names under listed domains** on, **Repeated name: how many times** 5, **Many names: how many** 5,
+**Time window (minutes)** 1, **Timer pattern: limit (CV)** 0.25, **How to set High, Medium, Low** Random forest,
+the **AI tunnelling detector** on and **AI tunnelling model** Random forest.
 All sample files are in `data/`. With these settings the default files give 5 findings: `bad.test` (High),
 `a.bad.test` (High), `repeat.example` frequency (Low), `repeat.example` beaconing (Low) and `slow.example`
 beaconing (Low).
@@ -54,16 +55,16 @@ The numbers stay the same as in the requirements, so they are not always in orde
 | 4 | Look at the `frequency` finding | Only one, for lines 7 to 11. `quiet.example` (4 queries) is not flagged |
 | 5 | Set **Time window (minutes)** to 2, then back to 1 | A second `frequency` finding (lines 16 to 20) appears, then goes away. The total goes from 5 to 6 and back |
 | 11 | Upload `allowlist.csv` | The `frequency` and `beaconing` findings for `repeat.example` are hidden (2 removed by allowlist). The two matches and the `slow.example` beaconing finding stay (3 findings) |
-| 14 | Upload `dns_log_subdomains.csv` as the DNS log, then switch to Fixed rules | One finding: `many_subdomains`, `tunnel.example`, count 5, lines 2 to 6, priority Low with the decision tree (Medium with Fixed rules) |
+| 14 | Upload `dns_log_subdomains.csv` as the DNS log, then switch to Fixed rules | One warning: Many names, `tunnel.example`, count 5, lines 2 to 6, Low with the random forest (Medium with Fixed rules) |
 
 ### Dashboard
 
 | No. | Steps | Expected result |
 |---|---|---|
-| 9 | Use one filter at a time: **Client** 192.0.2.11, **Domain contains** `repeat`, **Match status** `suffix`, **Response code** NXDOMAIN. Then download the CSV | 1, 2 (frequency and beaconing), 1, then 2 findings. The file has those 2 |
-| 13 | Look at the top 10 chart, then **Queries per Minute** for `repeat.example` and `slow.example` | Top 10: `repeat.example` 5, `slow.example` 5, `quiet.example` 4. Per minute: 5 in one minute, then 3 and 2 |
-| 15 | Look at the order of the findings, then set **Priority method** to Fixed rules | Decision tree: High, High, Low, Low, Low. Fixed rules: High, Medium, Medium, Medium, Low. Never a lower one above a higher one |
-| 19 | Save line 3 as **Confirmed suspicious**, then choose that under **Review status** | Only line 3 is shown |
+| 9 | Use one filter at a time: **Device** 192.0.2.11, **Name contains** `repeat`, **Found by** Listed sub-name, **DNS answer** NXDOMAIN. Then download the CSV | 1, 2 (Repeated name and Timer pattern), 1, then 2 warnings. The file has those 2 |
+| 13 | Look at the top 10 chart, then **Questions per minute** for `repeat.example` and `slow.example` | Top 10: `repeat.example` 5, `slow.example` 5, `quiet.example` 4. Per minute: 5 in one minute, then 3 and 2 |
+| 15 | Look at the order of the warnings, then set **How to set High, Medium, Low** to Decision tree and to Fixed rules | Random forest and Decision tree: High, High, Low, Low, Low. Fixed rules: High, Medium, Medium, Medium, Low. Never a lower one above a higher one |
+| 19 | Save line 3 as **Confirmed suspicious**, then choose that under **Status** | Only line 3 is shown |
 
 ### Review and summary
 
@@ -76,11 +77,12 @@ The numbers stay the same as in the requirements, so they are not always in orde
 
 | No. | Steps | Expected result |
 |---|---|---|
-| 21 | With the default files and settings, look at the **Beaconing** count and filter **Match status** `beaconing` | The count is 2. The findings are `repeat.example` (lines 7 to 11) and `slow.example` (lines 16 to 20), both Low. Beaconing also catches `slow.example` at a 1 minute window, which `frequency` does not |
-| 22 | Upload `data/final_data/final_dns_log.csv`, `final_indicators.csv` and `final_allowlist.csv`. Set **Beaconing: regularity limit (CV)** to 0, then 0.05, then 0.25 | 6, 7, then 8 findings in total. At 0 there is no beaconing finding. At 0.05 `heartbeat-sync.test` appears. At 0.25 `chat.corp.example` appears too |
-| 23 | With the default files, change **Priority method** to Fixed rules and back | Fixed rules: `a.bad.test` is Medium and the two `beaconing` findings are Medium. Decision tree: `a.bad.test` is High and the beaconing findings are Low |
-| 24 | With the default files, choose line 3 under **Review a finding** and read **Why this priority?**. Then use the three `final_data` files, choose `shadow-c2.test` and read the same box | Line 3: the step `indicator_confidence 2.00 > 0.50`, priority High, and a what-if hint that says the safety rule keeps an exact match at High. `shadow-c2.test`: source Class Lab Feed A (synthetic), confidence High, severity High, dated 2026-12-10, 5 days old on the day of the last query |
-| 25 | Open the **Evaluation** tab (do not press the button) | It shows 50,803 fake DNS rows, 120 devices, 1,958 labelled pairs (133 malicious) and 5 splits. The tree row shows accuracy 97.9% +- 0.4 and false positives 2.0. The fixed rules row shows accuracy 92.8% +- 0.5 and false positives 38.4. The note under the tables says the scores do not predict results on real networks |
+| 21 | With the default files and settings, look at the **Timer pattern** count and filter **Found by** Timer pattern | The count is 2. The warnings are `repeat.example` (lines 7 to 11) and `slow.example` (lines 16 to 20), both Low. The timer rule also catches `slow.example` at a 1 minute window, which the repeat count does not |
+| 22 | Upload `data/final_data/final_dns_log.csv`, `final_indicators.csv` and `final_allowlist.csv`. Set **Timer pattern: limit (CV)** to 0, then 0.05, then 0.25 | 6, 7, then 8 warnings in total. At 0 there is no Timer pattern warning. At 0.05 `heartbeat-sync.test` appears. At 0.25 `chat.corp.example` appears too |
+| 23 | With the default files, set **How to set High, Medium, Low** to Fixed rules, then Decision tree, then Random forest | Fixed rules: `a.bad.test` and the two Timer pattern warnings are Medium. Tree and forest: `a.bad.test` is High and the Timer pattern warnings are Low |
+| 24 | With the default files, choose line 3 under **Check a warning** and read **Why this level?**. Then use the three `final_data` files, choose `shadow-c2.test` and read the same box | Line 3: the votes of the forest (101 of 101 say High), the questions of one tree, and a what-if hint that says the safety rule keeps an exact match at High. `shadow-c2.test`: source Class Lab Feed A (synthetic), confidence High, severity High, dated 2026-12-10, 5 days old on the day of the last query |
+| 25 | Open the **Evaluation** tab (do not press the button) | It shows 50,803 fake DNS rows, 120 devices, 1,958 labelled pairs (133 malicious) and 5 splits. Accuracy: fixed rules 92.8%, tree 97.9%, forest 98.0%. False positives: 38.4, 2.0 and 0.0. The note under the tables says the scores do not predict results on real networks |
+| 26 | Upload `data/tunnel_demo/dns_log.csv` and `indicators.csv`, open the `slow-drip.test` warning, then set **AI tunnelling model** to Decision tree and open it again | 4 warnings both times. Random forest: 100 of 101 trees say tunnelling. Decision tree: "The decision tree says this is tunnelling" |
 
 Test 25 can be repeated with the button. The accuracy, precision and recall numbers must stay the same.
 Only the speed numbers change.
@@ -131,7 +133,7 @@ Only the speed numbers change.
 
 ## Automated tests
 
-Run `python -m pytest`. There are 160 tests, with one test file for each module.
+Run `python -m pytest`. There are 196 tests, with one test file for each module.
 
 | Test file | Tests | What it checks |
 |---|---|---|
@@ -143,12 +145,14 @@ Run `python -m pytest`. There are 160 tests, with one test file for each module.
 | `test_beaconing.py` | 8 | Regular timing, the CV limit and the smallest number of queries |
 | `test_decision_tree.py` | 7 | Building the tree, its steps, the what-if hint and saving it |
 | `test_model.py` | 10 | Training, saving and loading the tree, and the CV limit |
-| `test_pipeline.py` | 15 | The whole path from rules to priority, the safety floor and the allowlist |
+| `test_pipeline.py` | 16 | The whole path from rules to priority, the choice of method, the safety floor and the allowlist |
 | `test_benchmark.py` | 8 | The fake benchmark: only safe domains, labels and the same result for the same seed |
 | `test_evaluation.py` | 9 | The scores, the split by device and the saved results |
 | `test_charts.py` | 7 | The chart tables, including queries per device |
 | `test_reviews.py` | 5 | Saving reviews, and a findings table with no links |
 | `test_export.py` | 16 | The CSV download and the summary, including counts by priority |
 | `test_users.py` | 9 | Accounts, sign-in and the activity log |
+| `test_random_forest.py` | 8 | Building and saving the forest, the votes for High, Medium, Low, and that every what-if hint is true |
+| `test_tunnelling.py` | 27 | The three clues, the vote of the forest or the single tree, the warnings, the fake data and the trusted list |
 
 The app screen itself is checked by a short smoke test (`.github/smoke_test.py`) on Windows and macOS.

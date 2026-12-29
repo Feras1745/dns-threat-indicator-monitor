@@ -30,7 +30,7 @@ and the first manual tests. See [his notes](docs/notes/abdelrahman.md).
 | Jinja2 | Colouring the findings table |
 | pytest | Automated tests |
 
-There is no machine-learning library. The decision tree is plain Python.
+There is no machine-learning library. The decision tree and the random forest are plain Python.
 
 ## Install and run
 
@@ -137,34 +137,40 @@ Every finding gets High, Medium or Low. You choose the method in the sidebar.
 
 | Method | How it decides |
 |---|---|
-| Decision tree (default) | A small tree reads 7 signals about the finding and gives a priority. A safety floor keeps an `exact` match at High or above and a `suffix` match at Medium or above |
+| Random forest (default) | 101 small decision trees read 7 signals about the finding and vote. The level with the most votes wins |
+| Decision tree | One small tree reads the same 7 signals and decides alone |
 | Fixed rules | The rule decides: exact High, suffix Medium, many_subdomains Medium, beaconing Medium, frequency Low |
 
-The tree is plain Python, depth 4. Its 7 signals are: exact match, suffix match, repeated count, different
-subdomains, CV of the gaps, indicator confidence and the share of NXDOMAIN answers.
+With the forest or the tree, a safety floor keeps an `exact` match at High or above and a `suffix` match at
+Medium or above. Both are plain Python, depth 4. The 7 signals are: exact match, suffix match, repeated count,
+different subdomains, CV of the gaps, indicator confidence and the share of NXDOMAIN answers. Each tree of
+the forest learns from its own random sample and looks at 3 of the 7 signals at each question.
 
-**Why this level?** shows each step of the tree for the chosen finding, the other branch it did not take,
-and a hint of what would change the result. It also shows the indicator's source, confidence, severity and
-date when the list has them.
+**Why this level?** shows the reason for the chosen finding: the votes of the forest and the questions of one
+tree as an example, or all the steps of the single tree. A hint says what would lower the level. It also
+shows the indicator's source, confidence, severity and date when the list has them.
 
 ## Evaluation tab
 
-The tab compares the fixed rules with the decision tree on a **synthetic benchmark**: 120 fake devices and
-about 50,800 fake DNS rows, with harmless look-alikes and hidden attacks. Devices are split 70% for training
-and 30% for testing, five times with different seeds, and the test devices are never used for training.
+The tab compares the fixed rules, the decision tree and the random forest on a **synthetic benchmark**: 120
+fake devices and about 50,800 fake DNS rows, with harmless look-alikes and hidden attacks. Devices are split
+70% for training and 30% for testing, five times with different seeds, and the test devices are never used
+for training.
 
 The numbers are saved in `data/eval_results.json` and come from a real run. Press the button in the tab, or
 run `python scripts/evaluate.py`, to make them again. Only the speed numbers change between runs.
 
-| On the test devices (mean of 5 splits) | Fixed rules | Decision tree |
-|---|---|---|
-| Accuracy | 92.8% | 97.9% |
-| Precision | 45.5% | 92.9% |
-| Recall | 89.4% | 70.5% |
-| False alarms per split | 38.4 | 2.0 |
+| On the test devices (mean of 5 splits) | Fixed rules | Decision tree | Random forest |
+|---|---|---|---|
+| Accuracy | 92.8% | 97.9% | 98.0% |
+| Precision | 45.5% | 92.9% | 100.0% |
+| Recall | 89.4% | 70.5% | 66.4% |
+| False alarms per split | 38.4 | 2.0 | 0.0 |
 
-The tree gives far fewer false alarms but misses more real attacks (recall 70.5% against 89.4%). The scores
-describe this fake benchmark. They do not predict results on real networks.
+The tree and the forest give far fewer false alarms than the fixed rules but miss more real attacks. The
+forest is not clearly better than one tree here: it had no false alarms, but it caught fewer attacks (recall
+66.4% against 70.5%). If missing an attack matters more than a false alarm, choose **Decision tree**. The
+scores describe this fake benchmark. They do not predict results on real networks.
 
 ## Our additions
 
@@ -176,7 +182,7 @@ charts are the brief's optional extensions; the others are our own ideas.
 | AI tunnelling detector | Finds data hidden in names that is sent slowly, and shows why | `test_tunnelling.py` |
 | Many subdomains rule | Finds new names that a repeat count misses, as in DNS tunnelling | Test 14, `test_subdomains.py` |
 | Beaconing rule with CV | Finds slow, regular queries that the repeat count misses | Tests 21 and 22, `test_beaconing.py` |
-| Decision tree with a safety floor | Fewer false alarms than fixed rules, and every step can be read | Tests 23 and 24, `test_decision_tree.py` |
+| Random forest or decision tree, with a safety floor | Fewer false alarms than fixed rules, with a reason you can read | Tests 23 and 24, `test_random_forest.py`, `test_decision_tree.py` |
 | Threat intelligence fields | Shows the source, confidence and age of an indicator | Test 24, `test_loaders.py`, `test_pipeline.py` |
 | Evaluation on fake data | Honest scores with a spread, not one lucky number | Test 25, `test_evaluation.py`, `test_benchmark.py` |
 | Sign-in, two roles and an activity log | Shows who reviewed and exported what | Tests 18 and 20, `test_users.py` |
@@ -197,8 +203,10 @@ charts are the brief's optional extensions; the others are our own ideas.
 
 Attackers can hide data inside domain names and send it out slowly (DNS tunnelling). This
 detector looks at all the names one device asked under one domain in one day. It checks three
-clues: how many names, how long the hidden text is, and how random it looks. A small decision
-tree then decides. It only adds warnings. You can switch it off in the sidebar.
+clues: how many names, how long the hidden text is, and how random it looks. A **random forest**
+of 101 small decision trees then votes, and the majority wins. Each tree learns from its own random
+sample of the examples and picks one random clue at each question. It only adds warnings. In the sidebar you
+can switch it off, or let one decision tree decide instead (**AI tunnelling model**).
 
 ```
 python scripts/make_tunnel_demo.py      # small demo files in data/tunnel_demo
@@ -206,10 +214,19 @@ python scripts/train_tunnel_model.py    # teach, compare and save data/tunnel_re
 streamlit run app.py                    # load data/tunnel_demo/dns_log.csv and indicators.csv
 ```
 
-On made-up test data it caught 158 of 165 attacks, with 2 false alarms in 437 safe cases.
-It learned from made-up data only. It misses hidden pieces of 8 letters or less, of 11 to 15
-letters, and of 37 or more letters made only of 0-9 and a-f. So the other rules stay on. These numbers do not tell how
-it would do on a real network.
+The forest was compared with one decision tree on the same made-up data. Its settings were chosen on
+the development data only.
+
+| New cases the models did not learn from | One tree | Random forest |
+|---|---|---|
+| 602 cases, 165 attacks | 158 found, 2 false alarms | 162 found, 1 false alarm |
+| 643 other cases, 145 attacks, made after the settings were fixed | 141 found, 6 false alarms | 141 found, 5 false alarms |
+
+The gain is small, and on the second set the two are almost the same. The forest is harder to
+explain: the screen shows the vote and the questions of one tree as an example.
+It learned from made-up data only. It misses hidden pieces of 8 letters or less, and most pieces of
+11 to 13 letters (up to 15 if they use only 0-9 and a-f). So the other rules stay on. These numbers do
+not tell how it would do on a real network.
 
 ## Tests
 
@@ -217,9 +234,9 @@ it would do on a real network.
 python -m pytest
 ```
 
-There are 183 automated tests. The manual results (24 of 25 tests passed, test 12 needs a second computer), screenshots
-and a backup video are in `docs/test-results/`. The first manual run, from phase one, is kept there as history.
-The manual tests were run before the AI detector was added and before the screen words were made simpler.
+There are 196 automated tests. The manual results (25 of 26 tests passed, test 12 needs a second computer),
+screenshots and a backup video are in `docs/test-results/`. Earlier manual runs are kept there as history.
+The backup video was recorded before the AI detector and the random forest.
 The check of the current version with the network switched off is in
 [`offline-check-v2.md`](docs/test-results/offline-check-v2.md).
 
@@ -229,10 +246,10 @@ The **Windows and macOS check** on the Actions tab runs the tests and a short ap
 
 ```
 app.py            dashboard
-dns_monitor/      loading, cleaning, matching, counting rules, beaconing, decision tree,
+dns_monitor/      loading, cleaning, matching, counting rules, beaconing, decision tree, random forest,
                   AI tunnelling detector, evaluation, reviews, users, export
-scripts/          make the benchmark, train the tree, run the evaluation, make the presentation data
-data/             sample files, saved results (eval_results.json), the saved tree (model/)
+scripts/          make the benchmark, train the models, run the evaluation, make the presentation data
+data/             sample files, saved results (eval_results.json), the saved models (model/)
 data/final_data/  larger made-up files for the presentation
 tests/            automated tests
 docs/             plan, notes, test results, final report and screenshots
@@ -250,7 +267,7 @@ docs/             plan, notes, test results, final report and screenshots
 - The subdomain rule knows only a short list of two-part endings such as `co.uk` and `edu.eg`.
 - The subdomain rule skips reverse lookups (`.arpa`), so data hidden in them would be missed.
 - Normal software, such as updaters, can trigger the counting rules, so every finding needs a person to check it.
-- The tree misses more real attacks than the fixed rules (recall 70.5% against 89.4% on the benchmark). The
-  safety floor still keeps every listed-domain match at High or Medium.
+- The forest and the tree miss more real attacks than the fixed rules (recall 66.4% and 70.5% against 89.4%
+  on the benchmark). The safety floor still keeps every listed-domain match at High or Medium.
 - The scores come from fake data that we made ourselves. They are not proof of how the tool works on a real network.
 - Timestamps must use the format `YYYY-MM-DD HH:MM:SS`. Other formats are rejected, with their line number.

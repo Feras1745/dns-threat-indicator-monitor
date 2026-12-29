@@ -13,8 +13,9 @@ flowchart TD
     M --> A["5. Hide trusted domains<br>matching.py"]
     C --> A
     A --> T["6. Add threat intelligence<br>pipeline.py"]
-    T --> P["7. Set the priority and the reason<br>decision_tree.py, pipeline.py"]
-    P --> R["8. Add saved reviews<br>reviews.py"]
+    T --> P["7. Set the priority and the reason<br>random_forest.py, decision_tree.py, pipeline.py"]
+    P --> X["AI tunnelling check, adds warnings only<br>tunnelling.py, random_forest.py"]
+    X --> R["8. Add saved reviews<br>reviews.py"]
     R --> D["9. Show the dashboard<br>app.py"]
     D --> E["10. Download the results<br>export.py"]
     D --> V["Evaluation tab<br>evaluation.py, benchmark.py"]
@@ -47,6 +48,8 @@ saved results.
 | Sort | `attach_threat_intel(findings, indicators)` | Findings with source, confidence, severity and date | Team |
 | Sort | `set_priority(findings, logs, indicators, engine)` | Findings with a priority, the reason and a what-if hint | Team |
 | Sort | `apply_safety_floor(findings)` | Findings where a listed-domain match is never too low | Team |
+| Detect | `detect_tunnelling(logs)` | AI tunnelling warnings and the reason for each | Team |
+| Sort | `add_ai_tunnelling(findings, logs, allowlist, indicators)` | Findings with the AI warnings added, and the ones the allowlist hid | Team |
 | Sort | `find_everything(logs, indicators, allowlist, settings)` | The findings and the ones the allowlist hid | Team |
 | Review | `save_review(finding_id, status, note)` | Nothing, it saves the decision | Adam |
 | Review | `add_reviews(findings)` | Findings with their status and note | Adam |
@@ -55,8 +58,8 @@ saved results.
 | Activity | `filter_activity(table, usernames, actions, word)` | Only the matching lines | Adam |
 | Export | `to_csv(findings)` | A table file (CSV) | Aly |
 | Export | `summary_report(findings)` | A short summary | Aly |
-| Measure | `evaluate(logs, indicators, truth, seeds)` | Scores for the fixed rules and the tree on fake data | Team |
-| Measure | `train_default_model()` | A trained tree and its CV limit | Team |
+| Measure | `evaluate(logs, indicators, truth, seeds)` | Scores for the fixed rules, the tree and the forest on fake data | Team |
+| Measure | `train_default_models()` | A trained tree, a trained forest and the CV limit | Team |
 
 ## Data dictionary
 
@@ -103,7 +106,8 @@ All input files are CSV files saved as UTF-8. All sample data is made up.
 | Field | What it means | Type | Example |
 |---|---|---|---|
 | `finding_id` | Its unique name: rule, device, domain, time and lines | Text | `exact\|192.0.2.10\|bad.test\|2026-12-01 10:00:05\|3` |
-| `method` | The rule that found it: `exact`, `suffix`, `frequency`, `many_subdomains` or `beaconing` | Text | `exact` |
+| `method` | The rule that found it: `exact`, `suffix`, `frequency`, `many_subdomains`, `beaconing` or `ai_tunnelling` | Text | `exact` |
+| `ai_flag` | `yes` when the AI tunnelling detector flagged it | Text | `yes` |
 | `client_ip` | The device that asked | Text | `192.0.2.10` |
 | `domain` | The domain, or the parent domain for many subdomains | Text | `bad.test` |
 | `timestamp` | When the first of these queries happened | Date and time | `2026-12-01 10:00:05` |
@@ -125,8 +129,13 @@ All input files are CSV files saved as UTF-8. All sample data is made up.
 
 | File | What it keeps |
 |---|---|
-| `data/model/decision_tree.json` | The trained tree and the CV limit chosen on the fake benchmark |
+| `data/model/decision_tree.json` | The trained level tree and the CV limit chosen on the fake benchmark |
+| `data/model/level_forest.json` | The trained random forest that sets High, Medium, Low |
 | `data/eval_results.json` | The results of the evaluation: scores, scenarios, signal use, speed and memory |
+| `data/model/tunnel_forest.json` | The trained random forest of the AI tunnelling detector |
+| `data/model/tunnel_tree.json` | The single decision tree of the AI tunnelling detector |
+| `data/tunnel_results.json` | The results of the detector's test |
+| `data/tunnel_demo/` | Small made-up demo files for the detector |
 | `data/benchmark/` | The fake benchmark files. Made on demand, not uploaded to GitHub |
 | `data/final_data/` | A larger made-up set for the presentation, made by `scripts/generate_final_data.py` |
 
@@ -167,7 +176,7 @@ shown with its line number.
 | `beaconing` | One device asks for one domain at very regular times | Medium | At least 5 queries, CV of the gaps at or below 0.25 |
 | `frequency` | One device asks for the same domain again and again | Low | 5 queries in 1 minute |
 
-The fixed priority is used by the **Fixed rules** method. The default method is the decision tree
+The fixed priority is used by the **Fixed rules** method. The default method is the random forest
 (see [Priority](#priority)).
 
 An **indicator** is one domain on the suspicious domain list.
@@ -226,32 +235,57 @@ A burst of queries in one second is not beaconing, because the mean gap is 0.
 - Time windows that share a query are joined into one finding. So one finding can be longer than the
   window, for example 9 queries in 120 seconds.
 
+### AI tunnelling detector
+
+DNS tunnelling hides data inside domain names. A slow tunnel stays under the limit of `many_subdomains`, so
+this check looks at a whole day.
+
+1. Take one device, one parent domain and one day. At least 5 different names are needed.
+2. Measure three clues: how many different names, the average length of the hidden part, and its average
+   randomness (Shannon entropy, H = - sum of p x log2 p, where p is the share of each letter).
+3. A random forest of 101 small trees votes. 51 votes or more raise a warning. The user can choose one
+   decision tree instead.
+
+Each tree learns from its own random sample of the training cases and looks at one random clue at each
+question. The trees are at most 8 questions deep (`scripts/train_tunnel_model.py`, seed 42).
+
+The detector only adds. If `many_subdomains` already warned about the same device and domain, that warning
+is marked and raised to at least Medium. If not, a new Medium warning is added. It never removes a warning
+or lowers a level. It misses short hidden pieces, and it learned from made-up data only.
+
 ### Trusted domains
 
-- The trusted domain list (allowlist) hides only `frequency`, `many_subdomains` and `beaconing` findings. It never
-  hides `exact` or `suffix`.
+- The trusted domain list (allowlist) hides only `frequency`, `many_subdomains`, `beaconing` and
+  `ai_tunnelling` findings. It never hides `exact` or `suffix`.
 - The name must be the same. Trusting `vendor.example` does not hide `updates.vendor.example`.
 - For `many_subdomains`, add the parent domain to the list.
 
 ### Priority
 
-Findings are shown High first, then Medium, then Low. The sidebar has two methods.
+Findings are shown High first, then Medium, then Low. The sidebar has three methods.
 
 | Method | How it works |
 |---|---|
 | Fixed rules | The priority follows the rule: exact High, suffix Medium, many_subdomains Medium, beaconing Medium, frequency Low |
-| Decision tree (default) | A small tree reads 7 signals and sets the priority. A safety floor then keeps an `exact` match at High or above and a `suffix` match at Medium or above |
+| Random forest (default) | 101 small trees read 7 signals and vote. The level with the most votes wins, and a draw goes to the more urgent level |
+| Decision tree | One small tree reads the same 7 signals and sets the priority |
 
 The 7 signals: `exact_match`, `suffix_match`, `repeated_count`, `distinct_subdomains`, `inter_arrival_cv`,
 `indicator_confidence` and `nxdomain_ratio`. The confidence of an indicator is turned into a number:
 none 0, Low 1, Medium 2, High 3. A missing confidence counts as Medium.
 
-The tree is a CART tree (Gini impurity, depth 4) written in plain Python in `decision_tree.py`. It is trained by
-`scripts/train_model.py` on the fake benchmark and saved in `data/model/decision_tree.json`.
+With the forest or the tree, a safety floor keeps an `exact` match at High or above and a `suffix` match at
+Medium or above.
 
-**Why this level?** shows the steps of the tree for one finding. A what-if hint says which change would
-lower the priority. The hint never promises a drop below the safety floor. The age of an indicator is
-shown for information only and does not change the priority.
+The tree is a CART tree (Gini impurity, depth 4) written in plain Python in `decision_tree.py`. The forest in
+`random_forest.py` is 101 such trees: each learns from its own random sample of the findings, and each
+question looks at 3 of the 7 signals (seed 42). `scripts/train_model.py` trains both on the fake benchmark
+and saves them in `data/model/`.
+
+**Why this level?** shows the votes of the forest and the questions of one tree, or the steps of the single
+tree. A what-if hint says which change of one signal would lower the priority. The hint never promises a
+drop below the safety floor. The age of an indicator is shown for information only and does not change the
+priority.
 
 ### Evaluation
 

@@ -1,9 +1,9 @@
-"""Training, saving and loading the decision tree.
+"""Training, saving and loading the two models for the level: a decision tree and a random forest.
 
-The tree is trained from labelled findings, not typed in by hand. The labels come from the
+They are trained from labelled findings, not typed in by hand. The labels come from the
 synthetic benchmark's ground truth file (see benchmark.py). The findings come from
-pipeline.run_rules(), which is the same function the dashboard uses, so the tree is trained
-on exactly what it will be asked to score.
+pipeline.run_rules(), which is the same function the dashboard uses, so the models are trained
+on exactly what they will be asked to score.
 """
 import json
 import tempfile
@@ -18,9 +18,17 @@ from dns_monitor.beaconing import choose_cv_threshold, compute_group_cv_map
 from dns_monitor.decision_tree import FEATURE_NAMES, CARTDecisionTree, extract_finding_features
 from dns_monitor.loaders import load_indicators, load_logs
 from dns_monitor.pipeline import run_rules
+from dns_monitor.random_forest import RandomForest
 
 MODEL_PATH = Path(__file__).resolve().parent.parent / "data" / "model" / "decision_tree.json"
 TREE_DEPTH = 4
+
+# The forest uses the same depth as the tree, so the comparison is fair. Each question looks at
+# 3 of the 7 clues (about the square root of 7, the usual choice for a random forest).
+FOREST_PATH = MODEL_PATH.with_name("level_forest.json")
+FOREST_TREES = 101
+FOREST_CLUES = 3
+FOREST_SEED = 42
 
 # The rule settings used when the benchmark is analysed. They match the dashboard defaults.
 BENCHMARK_SETTINGS = {"use_suffix": True, "repeats": 5, "subdomains": 5, "minutes": 1}
@@ -96,6 +104,29 @@ def train_model(findings, logs, indicators, truth, max_depth=TREE_DEPTH):
     return tree, len(rows)
 
 
+def train_forest(rows, labels):
+    """Fit the random forest on the same labelled findings as the tree."""
+    forest = RandomForest(FEATURE_NAMES, FOREST_TREES, FOREST_CLUES, TREE_DEPTH,
+                          min_samples_leaf=1, seed=FOREST_SEED)
+    return forest.fit(rows, labels)
+
+
+def save_forest(forest, path, metadata):
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"metadata": metadata, "forest": forest.to_dict()}
+    target.write_text(json.dumps(payload, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
+@lru_cache(maxsize=1)
+def load_forest(path=FOREST_PATH):
+    """Return the forest the app uses. If the file is missing, it is trained again."""
+    if Path(path).exists():
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        return RandomForest.from_dict(payload["forest"])
+    return train_default_models()[1]
+
+
 def save_model(tree, path, metadata):
     """Write the tree and its facts (seed, devices, CV cut-off, date) as readable JSON."""
     target = Path(path)
@@ -110,13 +141,16 @@ def load_model(path=MODEL_PATH):
     return CARTDecisionTree.from_dict(payload["tree"]), payload["metadata"]
 
 
-def train_default_model(seed=benchmark.SEED, device_count=benchmark.DEVICE_COUNT):
-    """Train on the whole benchmark. Returns (tree, metadata). Used by scripts/train_model.py."""
+def train_default_models(seed=benchmark.SEED, device_count=benchmark.DEVICE_COUNT):
+    """Train both on the whole benchmark. Returns (tree, forest, metadata)."""
     logs, indicators, truth = make_benchmark(seed, device_count)
     cut_off, f1 = choose_cut_off(logs, truth)
     settings = dict(BENCHMARK_SETTINGS, cv_limit=cut_off)
     findings = run_rules(logs, indicators, settings)
-    tree, trained_on = train_model(findings, logs, indicators, truth)
+    rows, labels, _ = build_training_data(findings, logs, indicators, truth)
+    tree = CARTDecisionTree(max_depth=TREE_DEPTH).fit(rows, labels)
+    forest = train_forest(rows, labels)
+    trained_on = len(rows)
     metadata = {
         "trained_on": "synthetic benchmark (fake data only)",
         "seed": seed,
@@ -128,7 +162,7 @@ def train_default_model(seed=benchmark.SEED, device_count=benchmark.DEVICE_COUNT
         "cv_cut_off_f1": round(f1, 4),
         "trained_on_date": date.today().isoformat(),
     }
-    return tree, metadata
+    return tree, forest, metadata
 
 
 @lru_cache(maxsize=1)
@@ -140,7 +174,7 @@ def load_tree(path=MODEL_PATH):
     """
     if Path(path).exists():
         return load_model(path)[0]
-    return train_default_model()[0]
+    return train_default_models()[0]
 
 
 def default_cv_limit(path=MODEL_PATH, fallback=0.25):

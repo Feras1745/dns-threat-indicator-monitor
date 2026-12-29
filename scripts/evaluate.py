@@ -1,7 +1,7 @@
 """Run the honest evaluation and write data/eval_results.json.
 
 It makes a fresh synthetic benchmark, splits the devices at random into train and test
-several times, and compares the fixed rules with the decision tree on the test devices.
+several times, and compares the fixed rules, the decision tree and the random forest on the test devices.
 Every number in the output file comes from this run. Nothing is typed in.
 
     python scripts/evaluate.py
@@ -16,7 +16,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from dns_monitor import benchmark  # noqa: E402
-from dns_monitor.evaluation import DEFAULT_SEEDS, run_default_evaluation  # noqa: E402
+from dns_monitor.evaluation import DEFAULT_SEEDS, METHODS, run_default_evaluation  # noqa: E402
 
 OUTPUT_PATH = ROOT_DIR / "data" / "eval_results.json"
 
@@ -34,7 +34,7 @@ def main():
     OUTPUT_PATH.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
 
     print(f"Saved {OUTPUT_PATH}")
-    for name, label in (("old", "Fixed rules"), ("new", "Decision tree + safety floor")):
+    for name, label in METHODS.items():
         scores = results["overall"][name]
         print(f"{label}: " + ", ".join(
             f"{metric}={scores[metric]['mean']:.3f}+-{scores[metric]['std']:.3f}"
