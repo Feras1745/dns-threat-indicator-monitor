@@ -171,3 +171,12 @@ def test_intel_columns_do_not_break_the_dot_and_duplicate_rules(tmp_path):
     indicators, errors = load_indicators(path)
     assert list(indicators["clean_indicator"]) == ["bad.test"]
     assert [reason.split(":")[0] for reason in errors["reason"]] == ["Indicator needs a dot", "Duplicate indicator"]
+
+
+def test_empty_lines_are_ignored_and_line_numbers_stay():
+    log = io.StringIO("timestamp,client_ip,queried_domain,query_type,response_code\n"
+                      "2026-12-01 08:00:00,192.0.2.10,a.example,A,NOERROR\n"
+                      "\n,,,,\n"
+                      "2026-12-01 08:00:05,192.0.2.10,b.example,A,NOERROR\n\n")
+    rows, errors = load_logs(log)
+    assert (list(rows["row_no"]), len(errors)) == ([2, 5], 0)
