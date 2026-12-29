@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated_on": "2026-12-21",
+    "generated_on": "2026-12-28",
     "data": "synthetic benchmark (fake data only)",
     "benchmark_seed": 42,
     "split_seeds": [
@@ -119,6 +119,56 @@
         "mean": 27.2,
         "std": 2.280350850198276
       }
+    },
+    "forest": {
+      "accuracy": {
+        "mean": 0.9795344430076945,
+        "std": 0.0026621392859933327
+      },
+      "precision": {
+        "mean": 1.0,
+        "std": 0.0
+      },
+      "recall": {
+        "mean": 0.664078552236447,
+        "std": 0.04497329224020783
+      },
+      "f1": {
+        "mean": 0.7974383674766398,
+        "std": 0.03215983830317564
+      },
+      "false_positive_rate": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "false_negative_rate": {
+        "mean": 0.33592144776355304,
+        "std": 0.044973292240207796
+      },
+      "tp": {
+        "mean": 23.8,
+        "std": 2.4899799195977463
+      },
+      "fp": {
+        "mean": 0,
+        "std": 0.0
+      },
+      "tn": {
+        "mean": 550.6,
+        "std": 12.895735729302148
+      },
+      "fn": {
+        "mean": 12,
+        "std": 1.5811388300841898
+      },
+      "alert_findings": {
+        "mean": 82.8,
+        "std": 14.377065069060514
+      },
+      "alert_entities": {
+        "mean": 23.8,
+        "std": 2.4899799195977463
+      }
     }
   },
   "per_scenario": {
@@ -128,7 +178,9 @@
       "old_alerted": 0,
       "old_rate": 0.0,
       "new_alerted": 0,
-      "new_rate": 0.0
+      "new_rate": 0.0,
+      "forest_alerted": 0,
+      "forest_rate": 0.0
     },
     "near_miss_benign": {
       "malicious": 0,
@@ -136,7 +188,9 @@
       "old_alerted": 0,
       "old_rate": 0.0,
       "new_alerted": 0,
-      "new_rate": 0.0
+      "new_rate": 0.0,
+      "forest_alerted": 0,
+      "forest_rate": 0.0
     },
     "benign_periodic_poll": {
       "malicious": 0,
@@ -144,7 +198,9 @@
       "old_alerted": 52,
       "old_rate": 0.37681159420289856,
       "new_alerted": 10,
-      "new_rate": 0.07246376811594203
+      "new_rate": 0.07246376811594203,
+      "forest_alerted": 0,
+      "forest_rate": 0.0
     },
     "harmless_cdn_subdomains": {
       "malicious": 0,
@@ -152,7 +208,9 @@
       "old_alerted": 78,
       "old_rate": 0.8863636363636364,
       "new_alerted": 0,
-      "new_rate": 0.0
+      "new_rate": 0.0,
+      "forest_alerted": 0,
+      "forest_rate": 0.0
     },
     "harmless_updater_burst": {
       "malicious": 0,
@@ -160,7 +218,9 @@
       "old_alerted": 3,
       "old_rate": 0.03,
       "new_alerted": 0,
-      "new_rate": 0.0
+      "new_rate": 0.0,
+      "forest_alerted": 0,
+      "forest_rate": 0.0
     },
     "benign_mistyped_names": {
       "malicious": 0,
@@ -168,7 +228,9 @@
       "old_alerted": 59,
       "old_rate": 0.8082191780821918,
       "new_alerted": 0,
-      "new_rate": 0.0
+      "new_rate": 0.0,
+      "forest_alerted": 0,
+      "forest_rate": 0.0
     },
     "slow_robotic_beaconing": {
       "malicious": 1,
@@ -176,7 +238,9 @@
       "old_alerted": 27,
       "old_rate": 0.6,
       "new_alerted": 22,
-      "new_rate": 0.4888888888888889
+      "new_rate": 0.4888888888888889,
+      "forest_alerted": 20,
+      "forest_rate": 0.4444444444444444
     },
     "dns_tunneling": {
       "malicious": 1,
@@ -184,7 +248,9 @@
       "old_alerted": 45,
       "old_rate": 0.9782608695652174,
       "new_alerted": 16,
-      "new_rate": 0.34782608695652173
+      "new_rate": 0.34782608695652173,
+      "forest_alerted": 11,
+      "forest_rate": 0.2391304347826087
     },
     "exact_indicator_hit": {
       "malicious": 1,
@@ -192,7 +258,9 @@
       "old_alerted": 49,
       "old_rate": 1.0,
       "new_alerted": 49,
-      "new_rate": 1.0
+      "new_rate": 1.0,
+      "forest_alerted": 49,
+      "forest_rate": 1.0
     },
     "suffix_indicator_hit": {
       "malicious": 1,
@@ -200,7 +268,9 @@
       "old_alerted": 39,
       "old_rate": 1.0,
       "new_alerted": 39,
-      "new_rate": 1.0
+      "new_rate": 1.0,
+      "forest_alerted": 39,
+      "forest_rate": 1.0
     }
   },
   "feature_importance": {
@@ -212,14 +282,24 @@
     "indicator_confidence": 0.7425560735320768,
     "nxdomain_ratio": 0.09814617709503941
   },
+  "forest_feature_importance": {
+    "exact_match": 0.12605272591940608,
+    "suffix_match": 0.038997262939154204,
+    "repeated_count": 0.04475258693278924,
+    "distinct_subdomains": 0.05751239606127327,
+    "inter_arrival_cv": 0.05527930696187996,
+    "indicator_confidence": 0.4639735135973309,
+    "nxdomain_ratio": 0.21343220758816633
+  },
   "performance": {
     "dns_rows": 50803,
     "findings": 535,
-    "cpu_seconds": 4.896256321999999,
-    "wall_seconds": 4.967356566000035,
-    "rules_wall_seconds": 3.8939808710000534,
-    "rows_per_second": 10227.371304031256,
+    "cpu_seconds": 5.448519406000003,
+    "wall_seconds": 5.4528914990000885,
+    "rules_wall_seconds": 4.181980129000067,
+    "rows_per_second": 9316.708393944,
     "peak_memory_mb": 21.38821792602539,
-    "scoring_ms_per_finding": 6.840992240458267
+    "scoring_ms_per_finding": 8.395730887149705,
+    "tree_scoring_ms_per_finding": 9.7544273993193
   }
 }
